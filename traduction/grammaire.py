@@ -14,6 +14,7 @@ import subprocess
 import sys
 
 from commun.apertium import (
+    FORMES_KAOUT,
     RE_ETIQUETTES,
     analyses_desambiguisees,
     analyses_detaillees,
@@ -1889,6 +1890,38 @@ def feminiser_pronoms(dico):
     return dico
 
 
+# pronom devant une forme de kaout : en doa = il avait, he doa = elle avait,
+# o doa = ils/elles avaient
+PERSONNES_KAOUT = {"en": "<p3><m><sg>", "he": "<p3><f><sg>", "o": "<p3><pl>"}
+
+
+def recoller_kaout(mots):
+    """Rattache une forme de kaout (doa, deus, devo…) au pronom qui la précède,
+    quand Apertium les a séparés. Deux cas :
+    - « en », « he » ou « o » isolé, suivi de doa : Kroget he doa ;
+    - « en » avalé par le verbe qui précède, lu comme verbe à particule :
+      « Kroget en » = kregiñ# en (saisir), puis « doa » inconnu. Le verbe
+      redevient simple (kregiñ = commencer) et « en doa » = il avait."""
+    resultat = list(mots)
+    k = 0
+    while k + 1 < len(resultat):
+        forme, analyses = resultat[k]
+        suivant = normaliser(resultat[k + 1][0]).lower()
+        temps = FORMES_KAOUT.get(suivant)
+        bas = normaliser(forme).lower()
+        if temps and bas in PERSONNES_KAOUT:
+            analyse = f"kaout<vblex><{temps}>{PERSONNES_KAOUT[bas]}"
+            resultat[k:k + 2] = [(f"{forme} {resultat[k + 1][0]}", [analyse])]
+        elif (temps and analyses and "# en<" in analyses[0]
+              and bas.endswith(" en")):
+            simple = analyses[0].replace("# en<", "<", 1)
+            analyse = f"kaout<vblex><{temps}>{PERSONNES_KAOUT['en']}"
+            resultat[k:k + 2] = [(forme[:-3], [simple]),
+                                 (f"en {resultat[k + 1][0]}", [analyse])]
+        k += 1
+    return resultat
+
+
 def analyse_complete(textes, automorf, autobil, complements=None, toponymes=None):
     """Pour chaque phrase, un dictionnaire :
     - « lignes » : une ligne par mot, en citant le breton, pour l'utilisateur
@@ -1909,6 +1942,7 @@ def analyse_complete(textes, automorf, autobil, complements=None, toponymes=None
         toutes = analyses_detaillees(textes, automorf, inclure_inconnus=True)
     else:
         toutes = ajouter_autres_sens(toutes, analyses_detaillees(textes, automorf, inclure_inconnus=True))
+    toutes = [recoller_kaout(mots) for mots in toutes]
     a_traduire = [p for mots in toutes for _, analyses in mots if analyses
                   for a in analyses for p in a.split("+")]
     # mots inconnus : dérivé probable d'une base connue (lazhourien -> lazhañ)

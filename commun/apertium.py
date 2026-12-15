@@ -195,6 +195,11 @@ def mots_inconnus(mots, automorf):
     return {m for m, a in analyser_mots(mots, automorf).items() if a is None}
 
 
+# formes de kaout (avoir) qui suivent en / he / o (en doa = il avait) : temps
+FORMES_KAOUT = {"doa": "pii", "devoa": "pii", "deus": "pri", "devo": "fti",
+                "defe": "cni", "dije": "cni", "divije": "cni", "doe": "past"}
+
+
 def inconnus_en_contexte(textes, automorf):
     """Mots que l'analyseur ne reconnaît pas DANS la phrase, pour chaque texte.
     Un mot inconnu isolé peut être connu en contexte, comme partie d'une
@@ -231,7 +236,9 @@ def demuter_inconnus(textes, automorf, connus=frozenset()):
     textes = [normaliser(t) for t in textes]
     en_contexte = inconnus_en_contexte(textes, automorf)
     mots = {m.lower() for t in textes for m in RE_MOT.findall(t)}
-    inconnus = mots_inconnus(mots, automorf) & set().union(*en_contexte)
+    # formes de kaout (avoir) après en / he / o : jamais démutées (doa n'est pas
+    # « toa » muté) ; traduction.grammaire.recoller_kaout les rattache au pronom
+    inconnus = (mots_inconnus(mots, automorf) & set().union(*en_contexte)) - set(FORMES_KAOUT)
     candidats = {m: formes_d_origine(m) for m in inconnus}
     a_tester = {c for cs in candidats.values() for c in cs if c not in connus}
     refuses = mots_inconnus(a_tester, automorf)
