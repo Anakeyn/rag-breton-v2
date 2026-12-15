@@ -52,7 +52,7 @@ import os
 import shutil
 import sys
 
-from commun.apertium import message_installation, trouver_automorf
+from commun.apertium import message_installation, nom_paire, trouver_automorf
 from commun.config import (
     chemin_phrases,
     chemin_reglage,
@@ -105,7 +105,7 @@ def main():
                     help="URL de l'API du modèle d'embedding (llama-server)")
     ap.add_argument("--modele-embedding", default=reglage("modeles.embedding"))
     ap.add_argument("--automorf", default=None,
-                    help=f"chemin de {reglage('apertium.paire')}.automorf.bin")
+                    help=f"chemin de {nom_paire()}.automorf.bin")
     args = ap.parse_args()
     automorf = trouver_automorf(args.automorf)
     if not automorf or not shutil.which("lt-proc"):

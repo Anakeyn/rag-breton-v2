@@ -14,10 +14,11 @@ import time
 import requests
 
 from commun.apertium import RE_MOT, gloses, traduction_apertium, trouver_autobil
-from commun.config import consigne, duree, reglage
+from commun.config import charger_phrases, consigne, duree, reglage
 from commun.paire import paire
 from commun.textes import appliquer_variantes, charger_complements, charger_variantes
 from traduction.memoire import chercher
+from traduction.recherche import recherche_hybride
 
 
 # Les consignes (prompts) sont dans le fichier de configuration (breton.toml,
@@ -134,6 +135,64 @@ def contexte(phrases, indices, args, automorf, debut=1):
     return "\n".join(blocs), None
 
 
+# Mode direct : sans analyse Apertium, le modèle voit la phrase source et des
+# exemples traduits par un humain, tirés de l'index par la recherche hybride
+# (le RAG de traduction classique). Mode obligé pour une paire sans Apertium ;
+# avec --direct, pour comparer les deux modes sur la même paire.
+EXEMPLES_DIRECT = 4         # exemples par phrase, sauf --exemples
+CANDIDATS_DIRECT = 40       # résultats de la recherche parmi lesquels on les choisit
+MOTS_MAX_EXEMPLE = 30       # exemples trop longs écartés (contexte plus court)
+_INDEX_DIRECT = {}
+
+
+def exemples_direct(texte, args, automorf):
+    """Paires source–cible de l'index les plus proches de texte (recherche
+    hybride : BM25 et, s'il y a des vecteurs, bge-m3)."""
+    if args.index not in _INDEX_DIRECT:
+        _INDEX_DIRECT[args.index] = charger_phrases(args.index)
+    index = _INDEX_DIRECT[args.index]
+    k = args.exemples if args.exemples is not None else EXEMPLES_DIRECT
+    if k <= 0:
+        return []
+    choisis, vus = [], set()
+    for i in recherche_hybride(index, texte, CANDIDATS_DIRECT, args, automorf):
+        p = index[i]
+        if p.get("fr") and len(p["br"].split()) <= MOTS_MAX_EXEMPLE and p["br"] not in vus:
+            vus.add(p["br"])
+            choisis.append(p)
+            if len(choisis) == k:
+                break
+    return choisis
+
+
+def contexte_direct(phrases, indices, args, automorf, debut=1):
+    """Bloc « Documents » du mode direct : chaque phrase source, suivie
+    d'exemples traduits par un humain. Renvoie aussi, pour l'affichage et les
+    fiches, une « analyse » par phrase (lignes EXEMPLE, mot à mot vide)."""
+    textes = [phrases[i]["br"] for i in indices]
+    variantes = charger_variantes(getattr(args, "variantes", None))
+    remplacements = [[] for _ in textes]
+    if variantes:
+        resultats = [appliquer_variantes(t, variantes, paire().zones_protegees) for t in textes]
+        textes = [t for t, _ in resultats]
+        remplacements = [r for _, r in resultats]
+    if not getattr(args, "_index_annonce", False):
+        args._index_annonce = True
+        print("(mode direct : exemples cherchés dans l'index…)", file=sys.stderr, flush=True)
+    blocs, analyses = [], []
+    for r, (texte, rempl) in enumerate(zip(textes, remplacements), start=debut):
+        exemples = exemples_direct(texte, args, automorf)
+        bloc = f"[{r}] {texte}"
+        if exemples:
+            bloc += "\n    Exemples (ne pas traduire) :" + "".join(
+                f"\n      - {e['br']}\n        Traduction humaine : {e['fr']}" for e in exemples)
+        blocs.append(bloc)
+        lignes = ([f"VARIANTES (variantes.tsv) : {', '.join(rempl)}"] if rempl else []) + [
+            f"EXEMPLE : {e['br']}  →  {e['fr']}" for e in exemples]
+        analyses.append({"lignes": "\n".join(lignes), "mot_a_mot": "", "notes": []})
+    return consigne("legende_direct") + "\n" + "\n".join(blocs), analyses
+
+
 def aides_memoire(textes, analyses, args, automorf):
     """Texte ajouté à chaque document : exemples traduits par un humain, sous
     forme de mot à mot (Gemma ne voit pas de breton). Ajoute aussi des lignes
@@ -181,8 +240,9 @@ def generer(question, documents, args, mesures=None):
         "temperature": args.temperature,
         "stream": True,
         "messages": [
-            {"role": "system", "content": consigne("systeme_mot_a_mot")
-             if getattr(args, "explique", False) else consigne("systeme")},
+            {"role": "system", "content": consigne("systeme_direct") if getattr(args, "direct", False)
+             else consigne("systeme_mot_a_mot") if getattr(args, "explique", False)
+             else consigne("systeme")},
             {"role": "user", "content": f"Documents :\n{documents}\n\nQuestion : {question}"},
         ],
     }
@@ -279,12 +339,12 @@ def lire_traductions(texte, debut, nombre):
     return traductions
 
 
-def afficher_timing(t_recherche, t_aides, m, total):
+def afficher_timing(t_recherche, t_aides, m, total, aides="aides Apertium"):
     """Bilan des durées, avec les nombres de tokens si le serveur les fournit."""
     u = m.get("usage") or {}
     lignes = [
         f"recherche (BM25 + vecteurs)      {duree(t_recherche)}",
-        f"aides Apertium                   {duree(t_aides)}",
+        f"{aides:<33}{duree(t_aides)}",
         f"lecture du contexte par le LLM   {duree(m.get('lecture', 0))}"
         + (f"  ({u['prompt_tokens']} tokens)" if u.get("prompt_tokens") else ""),
     ]

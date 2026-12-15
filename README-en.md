@@ -248,6 +248,19 @@ module = "paires.br_fr"
 
 The `paires.aucune` module contains no rules: the model then works with the hybrid search and, if there is one, the Apertium pair. It is the starting point for another language or a sector-specific RAG. The functions a language-pair module can provide are described in `paires/__init__.py`; missing ones are taken from the empty module.
 
+## Direct mode, without Apertium
+
+The `phrase` command has two modes:
+
+- **usual mode**: Apertium analyses the sentence, the script derives a French word-for-word gloss and grammar notes from it, and the model only sees this French;
+- **direct mode** (`--direct`): the model sees the source sentence itself, followed by examples translated by a human, taken from the index by the hybrid search (4 per sentence, `--exemples N` to change). This is the classic translation RAG.
+
+Direct mode is mandatory when the configuration has no `[apertium]` section: this is what allows the system to be used for a language pair without Apertium, provided there is a corpus of aligned sentences. Its prompts are in `breton.toml` (`systeme_direct`, `legende_direct`, `traduire_*_direct`).
+
+```bash
+python3 rag_breton.py phrase "$(cat texte.txt)" --par-lots 5 --direct
+```
+
 ## Code organisation
 
 ```

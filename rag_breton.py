@@ -108,7 +108,7 @@ import shutil
 import sys
 import time
 
-from commun.apertium import lemmatiser, message_installation, normaliser, trouver_automorf
+from commun.apertium import lemmatiser, message_installation, nom_paire, normaliser, trouver_automorf
 from commun.config import (
     charger_phrases,
     chemin_reglage,
@@ -121,6 +121,7 @@ from traduction.fiches import ecrire_fiche, ecrire_tableau, lire_fiche_html
 from traduction.gemma import (
     afficher_timing,
     contexte,
+    contexte_direct,
     generer,
     lire_traductions,
     modele_chat,
@@ -281,18 +282,31 @@ def cmd_phrase(args, automorf):
                for k, t in enumerate(lignes, start=1)]
     if not phrases:
         sys.exit("Aucune phrase à analyser.")
-    if not automorf:
-        sys.exit("Apertium est nécessaire pour la commande phrase.")
-    args.explique, args.sans_gloses = True, False
+    if not automorf and not args.direct:
+        print("(Apertium absent : mode direct, le modèle voit la phrase source "
+              "et des exemples de l'index)", file=sys.stderr)
+        args.direct = True
+    # mode direct : consignes de la configuration suffixées par _direct
+    suffixe = "_direct" if args.direct else ""
+    construire = contexte_direct if args.direct else contexte
+    libelle_aides = "exemples de l'index" if args.direct else "aides Apertium"
+    if args.direct:
+        args.memoire = False
+    else:
+        args.explique, args.sans_gloses = True, False
+        if args.exemples is None:
+            args.exemples = 2
     t_aides = time.monotonic()
-    documents, analyses = contexte(phrases, list(range(len(phrases))), args, automorf)
+    documents, analyses = construire(phrases, list(range(len(phrases))), args, automorf)
     t_aides = time.monotonic() - t_aides
-    print("=== Analyse grammaticale (Apertium, sans LLM) ===")
+    print("=== Exemples tirés de l'index (mode direct, sans LLM) ===" if args.direct
+          else "=== Analyse grammaticale (Apertium, sans LLM) ===")
     for r, (p, a) in enumerate(zip(phrases, analyses), start=1):
         print(f"[{r}] {p['br']}")
         for ligne in a["lignes"].split("\n"):
             print("  " + ligne)
-        print(f"  Mot à mot : {a['mot_a_mot']}")
+        if not args.direct:
+            print(f"  Mot à mot : {a['mot_a_mot']}")
     if args.voir_contexte:
         print("\n=== Contexte envoyé au modèle ===")
         print(documents)
@@ -304,20 +318,20 @@ def cmd_phrase(args, automorf):
         return
     verifier_serveur(args)
     print("\n=== Réponse du modèle ===")
-    question = consigne("traduire_texte")
+    question = consigne("traduire_texte" + suffixe)
     if any("(inconnu)" in a["mot_a_mot"] for a in analyses):
         question += consigne("fin_si_inconnus")
     else:
         question += consigne("fin_sans_inconnus")
     if args.par_lots == 1:                  # les INCONNUS sont déjà affichés par le script
-        question = consigne("traduire_une")
+        question = consigne("traduire_une" + suffixe)
     elif args.par_lots:
-        question = consigne("traduire_lot")
+        question = consigne("traduire_lot" + suffixe)
     if not args.par_lots or len(phrases) <= args.par_lots:
         m = {}
         texte = generer(question, documents, args, m)
         traductions = lire_traductions(texte, 1, len(phrases))
-        afficher_timing(0.0, t_aides, m, time.monotonic() - t0)
+        afficher_timing(0.0, t_aides, m, time.monotonic() - t0, libelle_aides)
         if args.sortie:
             for chemin in args.sortie:
                 ecrire_fiche(chemin, phrases, analyses, traductions, args, time.monotonic() - t0)
@@ -336,7 +350,7 @@ def cmd_phrase(args, automorf):
     rappel = reglage("traduction.phrases_precedentes")
     for i in range(0, len(phrases), n):
         lot = list(range(i, min(i + n, len(phrases))))
-        document, _ = contexte(phrases, lot, args, automorf, debut=i + 1)
+        document, _ = construire(phrases, lot, args, automorf, debut=i + 1)
         if n == 1:
             print(f"[{i + 1}] ", end="", flush=True)
         # les dernières traductions, après la question : le début du prompt reste
@@ -357,7 +371,7 @@ def cmd_phrase(args, automorf):
         for cle, valeur in (m.get("usage") or {}).items():
             if isinstance(valeur, (int, float)):
                 total["usage"][cle] = total["usage"].get(cle, 0) + valeur
-    afficher_timing(0.0, t_aides, total, time.monotonic() - t0)
+    afficher_timing(0.0, t_aides, total, time.monotonic() - t0, libelle_aides)
     if args.sortie:
         for chemin in args.sortie:
             ecrire_fiche(chemin, phrases, analyses, traductions, args, time.monotonic() - t0)
@@ -382,7 +396,7 @@ def main():
                             help="par défaut : celui de la configuration, sinon le "
                                  "premier modèle de chat chargé")
         parser.add_argument("--automorf", default=d(None),
-                            help=f"chemin de {reglage('apertium.paire')}.automorf.bin")
+                            help=f"chemin de {nom_paire()}.automorf.bin")
         parser.add_argument("--sans-vecteurs", action="store_true", default=d(False),
                             help="recherche par les mots seulement (BM25), sans bge-m3")
 
@@ -471,8 +485,13 @@ def main():
                    help="donner au LLM des phrases du corpus traduites par un humain "
                         "(paires de l'Office public) : phrases proches et mots inconnus ; "
                         "contexte plus long, donc traduction plus lente")
-    p.add_argument("--exemples", type=int, default=2, metavar="N",
-                   help="avec --memoire : N phrases proches par phrase (défaut 2)")
+    p.add_argument("--exemples", type=int, default=None, metavar="N",
+                   help="exemples traduits par phrase : avec --memoire (défaut 2), "
+                        "ou en mode direct (défaut 4)")
+    p.add_argument("--direct", action="store_true",
+                   help="mode direct : sans analyse Apertium, le modèle voit la phrase "
+                        "source et des exemples traduits tirés de l'index (mode obligé "
+                        "sans section [apertium] dans la configuration)")
     p.add_argument("--voir-contexte", action="store_true")
     p.add_argument("--voir-reflexion", action="store_true")
     p.add_argument("--temperature", type=float, default=reglage("modeles.temperature"))

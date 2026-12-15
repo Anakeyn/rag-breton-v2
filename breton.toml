@@ -181,6 +181,35 @@ propre mot à mot et conforme aux notes, sans rien ajouter ni \
 retrancher. Réponds uniquement par les traductions, une par ligne, \
 chacune précédée de son numéro entre crochets."""
 
+# mode direct (phrase --direct, ou configuration sans section [apertium]) :
+# le modèle voit la phrase bretonne et des exemples traduits tirés de l'index
+systeme_direct = """\
+Tu es traducteur du breton vers le français. Tu traduis des phrases bretonnes \
+en français correct et naturel, fidèlement. Réponds brièvement, en français, \
+uniquement par la traduction demandée, même si le document ne contient qu'un \
+mot."""
+
+# placée avant les documents en mode direct
+legende_direct = """\
+Chaque document est une phrase bretonne, numérotée. La plupart sont suivis \
+d'« Exemples » : des phrases bretonnes proches, tirées d'un corpus, avec leur \
+traduction faite par un humain. Ils servent seulement à comprendre le \
+vocabulaire et les tournures : ne les traduis pas et n'en recopie pas le \
+contenu."""
+
+traduire_texte_direct = """\
+Pour chaque document, écris une traduction en bon français, fidèle, sans \
+rien ajouter ni retrancher."""
+
+traduire_une_direct = """\
+Traduis ce document en bon français, fidèlement, sans rien ajouter ni \
+retrancher. Réponds uniquement par la traduction."""
+
+traduire_lot_direct = """\
+Traduis chaque document séparément, en bon français, fidèlement, sans rien \
+ajouter ni retrancher. Réponds uniquement par les traductions, une par ligne, \
+chacune précédée de son numéro entre crochets."""
+
 # commande demande --explique : traduire_texte + fin_si_inconnus, puis la
 # question de l'utilisateur si elle diffère de question_defaut
 question_utilisateur = "\nQuestion de l'utilisateur : "

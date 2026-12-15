@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 
-from commun.config import reglage
+from commun.config import apertium_configure, reglage
 
 
 # Catégories glosées (les mots-outils et les noms propres sont ignorés)
@@ -65,9 +65,12 @@ def fichier_paire(suffixe):
 
 def trouver_automorf(chemin=None):
     """Cherche l'analyseur compilé (br-fr.automorf.bin) dans les dossiers
-    indiqués par la configuration."""
+    indiqués par la configuration. None si la configuration n'a pas de section
+    [apertium] (mode direct)."""
     if chemin:
         return chemin
+    if not apertium_configure():
+        return None
     candidats = []
     for dossier in reglage("apertium.dossiers"):
         candidats += glob.glob(os.path.join(dossier, fichier_paire("automorf.bin")))
@@ -75,7 +78,14 @@ def trouver_automorf(chemin=None):
 
 
 def message_installation():
+    if not apertium_configure():
+        return "pas de section [apertium] dans la configuration"
     return f"sudo apt install {reglage('apertium.paquets')}"
+
+
+def nom_paire():
+    """« br-fr », ou « (aucune) » sans section [apertium]."""
+    return reglage("apertium.paire") if apertium_configure() else "(aucune)"
 
 
 def lemmes_secours(texte):
@@ -375,7 +385,7 @@ def traduction_apertium(textes):
     """Traduction automatique d'Apertium (br -> fr), une phrase par ligne (apertium -u :
     sans les marques * des mots inconnus). Renvoie des chaînes vides si
     Apertium n'est pas disponible."""
-    if not shutil.which("apertium") or not textes:
+    if not shutil.which("apertium") or not textes or not apertium_configure():
         return [""] * len(textes)
 
     def appel(texte):

@@ -23,7 +23,6 @@ CONFIG_DEFAUT = os.path.join(RACINE, "breton.toml")
 # clés que le fichier doit contenir (section.clé)
 CLES_OBLIGATOIRES = [
     "langues.source", "langues.cible", "langues.nom_source", "langues.nom_cible",
-    "apertium.paire", "apertium.paquets", "apertium.dossiers", "apertium.lot",
     "serveurs.chat", "serveurs.embedding",
     "modeles.embedding", "modeles.lot_embedding", "modeles.chat",
     "modeles.temperature", "modeles.graine",
@@ -35,6 +34,9 @@ CLES_OBLIGATOIRES = [
     "consignes.traduire_lot", "consignes.question_utilisateur",
     "consignes.contexte_precedent", "traduction.phrases_precedentes",
 ]
+# section [apertium] facultative (sans elle : mode direct, voir README) ;
+# si elle est là, elle doit être complète
+CLES_APERTIUM = ["apertium.paire", "apertium.paquets", "apertium.dossiers", "apertium.lot"]
 
 _config = None
 _dossier = RACINE
@@ -51,7 +53,8 @@ def charger_config(chemin=None):
         sys.exit(f"Configuration introuvable : {chemin} ({e.strerror}).")
     except tomllib.TOMLDecodeError as e:
         sys.exit(f"Erreur dans {chemin} : {e}")
-    manquantes = [c for c in CLES_OBLIGATOIRES if _valeur(config, c) is None]
+    obligatoires = CLES_OBLIGATOIRES + (CLES_APERTIUM if "apertium" in config else [])
+    manquantes = [c for c in obligatoires if _valeur(config, c) is None]
     if manquantes:
         sys.exit(f"Clés absentes de {chemin} : {', '.join(manquantes)}\n"
                  f"(modèle complet : {CONFIG_DEFAUT})")
@@ -93,6 +96,13 @@ def chemin_reglage(cle):
     configuration (et non au dossier courant)."""
     valeur = os.path.expanduser(reglage(cle))
     return valeur if os.path.isabs(valeur) else os.path.join(_dossier, valeur)
+
+
+def apertium_configure():
+    """La configuration a-t-elle une section [apertium] ?"""
+    if _config is None:
+        charger_config()
+    return "apertium" in _config
 
 
 def consigne(nom):
