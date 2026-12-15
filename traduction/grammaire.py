@@ -1112,6 +1112,34 @@ def imperatif_probable(mots, k, deja):
     return analyses[0].replace("<pri>", "<imp>")
 
 
+# fellout (vouloir) : forme -> temps (fell = présent, felle = imparfait, fello = futur)
+FELLOUT = {"fell": "pri", "felle": "pii", "fello": "fti"}
+
+
+def possessif_e(mots, k):
+    """« e » minuscule possessif (son, sa) plutôt que préposition (dans, en) :
+    juste après une préposition (gant e gomper, e ti e dud : deux prépositions
+    ne se suivent pas), ou devant un nom ou un adjectif muté par adoucissement
+    (e dad = son père, de tad). Pas devant un verbe : « e » y est la particule."""
+    forme = mots[k][0]
+    if forme != "e" or k + 1 >= len(mots):
+        return False
+    deja = premieres_etiquettes(mots[k][1])
+    if deja[:1] in (["det"], ["vpart"]):
+        return False                       # l'étiqueteur a déjà vu un possessif, ou la particule
+    suivant, analyses_suivant = mots[k + 1]
+    cat_suivant = premieres_etiquettes(analyses_suivant)[:1]
+    if cat_suivant and cat_suivant[0] in VERBES_CONJUGUES | {"vblex", "np", "num"} | CATEGORIES_IGNOREES:
+        return False
+    avant = premieres_etiquettes(mots[k - 1][1]) if k > 0 else []
+    if avant[:1] == ["pr"] and "+" not in (mots[k - 1][1] or [""])[0]:
+        return True
+    if cat_suivant in (["n"], ["adj"]):
+        lemme = lemme_de(analyses_suivant)
+        return mutation(suivant, lemme).startswith("adoucissante")
+    return False
+
+
 def appliquer_regles(mots, dico):
     """Corrections sûres que l'étiqueteur ne fait pas toujours :
     « Du » avec une majuscule, hors début de phrase, est le mois (novembre),
@@ -1217,6 +1245,31 @@ def appliquer_regles(mots, dico):
             # (question indirecte : ne ouzon ket pe da vont) : « quel »
             analyse = "pe<rgl-ou>"
             dico[analyse] = "ou (conjonction)"
+            resultat.append((forme, [analyse]))
+        elif (bas in FELLOUT and k + 1 < len(mots)
+              and (normaliser(mots[k + 1][0]).lower() == "da"
+                   or (mots[k + 1][1] or [""])[0].startswith("da<pr>+indirect"))):
+            # e fell dezhi livañ = elle veut peindre : fellout (vouloir), pas
+            # « pell » (loin) muté ; le « e » qui précède est la particule
+            analyse = f"fellout<vblex><{FELLOUT[bas]}><p3><sg>"
+            dico[analyse] = "vouloir"
+            if resultat and normaliser(resultat[-1][0]).lower() == "e":
+                resultat[-1] = (resultat[-1][0], ["e<vpart><obj>"])
+            resultat.append((forme, [analyse]))
+        elif (bas == "mort" and k >= 2 and mots[k - 1][0] == "-"
+              and (premieres_etiquettes(mots[k - 2][1])[:1] == ["adj"]
+                   or "pp" in premieres_etiquettes(mots[k - 2][1]))):
+            # staget-mort = très attaché, sec-mort = complètement sec :
+            # « -mort » après un adjectif ou un participe est un intensif
+            analyse = "mort<rgl-intensif>"
+            dico[analyse] = "très, complètement (intensif)"
+            resultat.append((forme, [analyse]))
+        elif possessif_e(mots, k):
+            # gant e gomper = avec son compère ; e ti e dud = chez ses parents ;
+            # e dad = son père : « e » possessif (le nom qui suit est muté, ou
+            # « e » suit une préposition), pas la préposition « dans »
+            analyse = "e-pos<rgl>"
+            dico[analyse] = "son / sa (possessif)"
             resultat.append((forme, [analyse]))
         elif normaliser(forme).lower() == "hini" and etiquettes[:1] != ["prn"]:
             # an hini, d'an hini, hini kreñv : pronom « celui, celle »
@@ -1418,7 +1471,10 @@ def constructions_courantes(mots, dico):
             continue
         # nom + 'zo : certains (kanaouennoù 'zo) ; durée + 'zo : il y a (ur bloaz 'zo)
         detache = forme in ("'", "’") and k + 1 < len(mots) and bas[k + 1] == "zo"
-        if (bas[k] == "'zo" or detache) and resultat and resultat[-1][1]:
+        j = k + (2 if detache else 1)          # mot qui suit 'zo
+        possession = j < len(mots) and RE_GANT.fullmatch(bas[j].replace("’", "'")) is not None
+        if (bas[k] == "'zo" or detache) and resultat and resultat[-1][1] and not possession:
+            # (soñj 'zo gant Fulup = Fulup a l'idée : possession, voir notes_constructions)
             avant = resultat[-1][1]
             if categorie(avant) == ["n"]:
                 duree = lemme_de(avant) in DUREES
@@ -1524,6 +1580,11 @@ MOTS_INTERROGATIFS = {"petra", "piv", "perak", "pelec'h", "penaos", "pegoulz",
                       "peseurt", "pegement", "pet", "pehini", "pere"}
 
 
+# gant et ses formes conjuguées : ganin, ganit, gantañ, ganti, ganeomp, ganeoc'h, ganto
+RE_GANT = re.compile(r"gant|ganin|ganit|gantañ|ganti|ganeomp|ganeoc'h|ganto")
+RE_POSSESSION = re.compile(r" (?:'zo|a zo) (?:" + RE_GANT.pattern + r") ")
+
+
 def notes_constructions(mots):
     """Notes pour Gemma sur les tours repérés par constructions_courantes et
     par les expressions « n'eo ket nemet », « 'zo 'tont »."""
@@ -1581,6 +1642,12 @@ def notes_constructions(mots):
     # Apertium rend « he deus » ou « gant ma » en un seul mot : on cherche dans
     # le texte recollé plutôt que mot par mot
     texte = " " + " ".join(normaliser(f).lower().replace("’", "'") for f, _ in mots) + " "
+    if RE_POSSESSION.search(texte):
+        note("POSSESSION « … 'zo / a zo gant X » : X a …",
+             "« [quelque chose] 'zo gant X » ou « … a zo gant X » = « X a [quelque chose] », "
+             "pas « avec X » : soñj 'zo gant Fulup kontañ = Fulup a l'intention de raconter ; "
+             "brezhoneg Douarnenez a zo gantañ = il parle le breton de Douarnenez ; "
+             "ar yezh a zo gant an dud = la langue des gens (qu'ont les gens).")
     if RE_AUX_FEMININ.search(texte):
         note("« he deus », « he doa »… : sujet féminin (elle).",
              "« he » devant une forme de l'auxiliaire « avoir » (he deus, he doa, he devo, "
@@ -1808,6 +1875,20 @@ def analyse_de_base(analyses):
     return analyses[0]
 
 
+# pronoms de 3e personne au féminin : le dictionnaire bilingue d'Apertium rend
+# « eviti » par « pour + il », « dezhi » par « à + il », « he » objet par « le »
+FEMININS = {"il": "elle", "lui": "elle", "le": "la"}
+
+
+def feminiser_pronoms(dico):
+    """Corrige dans le dictionnaire les pronoms de 3e personne du singulier
+    féminin traduits au masculin (eviti = pour elle, dezhi = à elle)."""
+    for analyse, sens in dico.items():
+        if "<prn>" in analyse and "<p3><f><sg>" in analyse and sens in FEMININS:
+            dico[analyse] = FEMININS[sens]
+    return dico
+
+
 def analyse_complete(textes, automorf, autobil, complements=None, toponymes=None):
     """Pour chaque phrase, un dictionnaire :
     - « lignes » : une ligne par mot, en citant le breton, pour l'utilisateur
@@ -1841,7 +1922,7 @@ def analyse_complete(textes, automorf, autobil, complements=None, toponymes=None
         trouves = {}
     bases = {m: (b, analyse_de_base(an), aff) for m, (b, an, aff) in trouves.items()}
     a_traduire += [p for _, an, _ in bases.values() if an for p in an.split("+")]
-    dico = traduire_lemmes(a_traduire, autobil) if autobil else {}
+    dico = feminiser_pronoms(traduire_lemmes(a_traduire, autobil) if autobil else {})
     derives = {}
     for mot, (base, analyse, affixes) in bases.items():
         if analyse is None:

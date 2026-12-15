@@ -195,17 +195,43 @@ def mots_inconnus(mots, automorf):
     return {m for m, a in analyser_mots(mots, automorf).items() if a is None}
 
 
+def inconnus_en_contexte(textes, automorf):
+    """Mots que l'analyseur ne reconnaît pas DANS la phrase, pour chaque texte.
+    Un mot inconnu isolé peut être connu en contexte, comme partie d'une
+    expression de plusieurs mots : « doa » seul est inconnu, « he doa »
+    (elle avait) ne l'est pas. Liste d'ensembles de formes en minuscules."""
+    entree = "".join(CARACTERES_RESERVES.sub(r"\\\1", t) + "\0" for t in textes)
+    sortie = subprocess.run(
+        ["lt-proc", "-z", "-w", automorf],
+        input=entree.encode("utf-8"), capture_output=True, check=True,
+    ).stdout.decode("utf-8")
+    segments = sortie.split("\0")[: len(textes)]
+    segments += [""] * (len(textes) - len(segments))
+    resultat = []
+    for segment in segments:
+        inconnus = set()
+        for unite in unites(segment):
+            morceaux = RE_SLASH.split(unite)
+            if len(morceaux) >= 2 and morceaux[1].startswith("*"):
+                inconnus.add(morceaux[0].replace("\\", "").lower())
+        resultat.append(inconnus)
+    return resultat
+
+
 def demuter_inconnus(textes, automorf, connus=frozenset()):
     """Remplace dans les textes les mots inconnus d'Apertium par leur forme
     démutée, si celle-ci est connue d'Apertium ou figure dans « connus »
     (les entrées bretonnes de complements.tsv, en minuscules).
+    Un mot n'est démuté que s'il est inconnu dans sa phrase : « doa » de
+    « he doa » (elle avait) n'est pas changé en « toa » (tu avais).
     À appliquer après variantes.tsv et avant Apertium.
     Renvoie (textes modifiés, {forme mutée: forme d'origine})."""
     if not automorf or not shutil.which("lt-proc"):
         return list(textes), {}
     textes = [normaliser(t) for t in textes]
+    en_contexte = inconnus_en_contexte(textes, automorf)
     mots = {m.lower() for t in textes for m in RE_MOT.findall(t)}
-    inconnus = mots_inconnus(mots, automorf)
+    inconnus = mots_inconnus(mots, automorf) & set().union(*en_contexte)
     candidats = {m: formes_d_origine(m) for m in inconnus}
     a_tester = {c for cs in candidats.values() for c in cs if c not in connus}
     refuses = mots_inconnus(a_tester, automorf)
@@ -216,14 +242,17 @@ def demuter_inconnus(textes, automorf, connus=frozenset()):
                 remplacements[mot] = c
                 break
 
-    def remplacer(m):
-        forme = m.group(0)
-        origine = remplacements.get(forme.lower())
-        if not origine:
-            return forme
-        return origine[0].upper() + origine[1:] if forme[0].isupper() else origine
+    def remplacer_dans(inconnus_ici):
+        def remplacer(m):
+            forme = m.group(0)
+            origine = remplacements.get(forme.lower())
+            if not origine or forme.lower() not in inconnus_ici:
+                return forme
+            return origine[0].upper() + origine[1:] if forme[0].isupper() else origine
+        return remplacer
 
-    return [RE_MOT.sub(remplacer, t) for t in textes], remplacements
+    return ([RE_MOT.sub(remplacer_dans(ici), t) for t, ici in zip(textes, en_contexte)],
+            remplacements)
 
 
 # ---------------------------------------------------------------------------

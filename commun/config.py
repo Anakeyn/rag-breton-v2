@@ -33,6 +33,7 @@ CLES_OBLIGATOIRES = [
     "consignes.legende_memoire", "consignes.question_defaut", "consignes.traduire_texte",
     "consignes.fin_si_inconnus", "consignes.fin_sans_inconnus", "consignes.traduire_une",
     "consignes.traduire_lot", "consignes.question_utilisateur",
+    "consignes.contexte_precedent", "traduction.phrases_precedentes",
 ]
 
 _config = None

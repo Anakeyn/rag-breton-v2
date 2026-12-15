@@ -95,6 +95,13 @@ variantes = "variantes.tsv"
 toponymes = "donnees/dictionnaires/toponymes.tsv"
 
 
+[traduction]
+# traduction par lots (--par-lots) ou une par une : nombre de phrases déjà
+# traduites rappelées à Gemma, pour qu'il garde le fil (genre du sujet : elle /
+# il, personnes, noms) ; 0 = aucune
+phrases_precedentes = 2
+
+
 # Corrections du texte saisi, avant l'analyse (commande phrase)
 [pretraitement]
 # abréviations faites de lettres isolées, développées (Apertium ne les connaît pas)
@@ -170,3 +177,9 @@ chacune précédée de son numéro entre crochets."""
 # commande demande --explique : traduire_texte + fin_si_inconnus, puis la
 # question de l'utilisateur si elle diffère de question_defaut
 question_utilisateur = "\nQuestion de l'utilisateur : "
+
+# ajoutée après la question, en traduction par lots ou une par une, suivie des
+# dernières traductions (commence par un saut de ligne : \n)
+contexte_precedent = """\nPour le contexte seulement (ne pas les retraduire), les phrases précédentes \
+du même texte, déjà traduites : elles disent de qui il est question (elle ou \
+il, je, nous…) :"""

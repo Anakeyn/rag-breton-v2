@@ -327,13 +327,21 @@ def cmd_phrase(args, automorf):
           file=sys.stderr, flush=True)
     args._discret = True
     traductions = {}
+    rappel = reglage("traduction.phrases_precedentes")
     for i in range(0, len(phrases), n):
         lot = list(range(i, min(i + n, len(phrases))))
         document, _ = contexte(phrases, lot, args, automorf, debut=i + 1)
         if n == 1:
             print(f"[{i + 1}] ", end="", flush=True)
+        # les dernières traductions, après la question : le début du prompt reste
+        # identique d'une requête à l'autre (cache de llama-server)
+        precedentes = [traductions[j] for j in range(max(1, i + 1 - rappel), i + 1)
+                       if traductions.get(j)] if rappel else []
+        question_lot = question + (consigne("contexte_precedent") + "\n"
+                                   + "\n".join(f"« {t} »" for t in precedentes)
+                                   if precedentes else "")
         m = {}
-        texte = generer(question, document, args, m)
+        texte = generer(question_lot, document, args, m)
         if n == 1:
             traductions[i + 1] = texte.strip()
         else:
