@@ -160,6 +160,10 @@ donnees/
 | Breton–French pairs from the Office public de la langue bretonne (Public Office for the Breton Language) | CC BY 4.0 | [github.com/Ofis-publik-ar-brezhoneg/breton-french-corpus](https://github.com/Ofis-publik-ar-brezhoneg/breton-french-corpus) | `ofis_br_fr.tsv` (columns to swap, see below) |
 | Tatoeba Breton–French, via OPUS | CC BY 2.0 FR | [opus.nlpl.eu](https://opus.nlpl.eu/corpora-search/fr&br), Moses format | `tatoeba_br_fr.tsv` (see below) |
 | Aligned corpus and KerOfis place-name database of the Office | ODbL | [fr.brezhoneg.bzh, open data](https://www.fr.brezhoneg.bzh/212-donnees-libres-de-droits.htm) | `korpus_oplb.tsv` and `toponymes.tsv` (see below) |
+| Wikipedia translations made with Content Translation (French → Breton) | CC BY-SA 4.0 | [Bretagne/cx-corpora-br](https://huggingface.co/datasets/Bretagne/cx-corpora-br) | `hf_cx_corpora_br_fr.tsv`, by `outils/telecharger_hf.py` |
+| Wikimedia pairs, via OPUS | CC BY-SA | [Bretagne/wikimedia_br_fr](https://huggingface.co/datasets/Bretagne/wikimedia_br_fr) | `hf_wikimedia_br_fr.tsv`, same |
+| GATITOS lexicon | CC BY 4.0 | [Bretagne/gatitos_br_fr_en](https://huggingface.co/datasets/Bretagne/gatitos_br_fr_en) | `hf_gatitos_br_fr.tsv`, same |
+| GNOME and Ubuntu interfaces, via OPUS | GPL | [Bretagne/GNOME_br_fr](https://huggingface.co/datasets/Bretagne/GNOME_br_fr), [Bretagne/Ubuntu_br_fr](https://huggingface.co/datasets/Bretagne/Ubuntu_br_fr) | `hf_gnome_br_fr.tsv`, `hf_ubuntu_br_fr.tsv`, same |
 
 **Formatting the pairs.** The program reads pairs in the `breton<TAB>french` format.
 
@@ -173,6 +177,14 @@ python3 -m preparation.donnees_oplb corpus Korpus-frazennou-brezhonek.csv Korpus
 python3 -m preparation.donnees_oplb kerofis toponymie_lechanvadurezh_YYYYMMDD.csv donnees/dictionnaires/toponymes.tsv
 ```
 
+**Hugging Face pairs.** The last five sources in the table come from the "BR - Traduction (propre)" collection of the [Bretagne](https://huggingface.co/Bretagne) organisation. A script downloads them, cleans them and writes them to `donnees/dictionnaires/` (it needs `pyarrow`, listed in `requirements.txt`):
+
+```bash
+python3 outils/telecharger_hf.py            # all of them; --liste to list them
+```
+
+Other datasets of this collection are left out on purpose: `Kontan_kaoz` and ARBRES/Autogramm are used for evaluation (and ARBRES is under a non-commercial licence); the Bible is under copyright; OpenSubtitles has no known licence; in `cronfa-cy-br-fr`, the French is a machine translation.
+
 Check the first line of `ofis_br_fr.tsv`: if the Office's file starts with a header line, delete it. The names of the Tatoeba files depend on the version downloaded from OPUS.
 
 `toponymes.tsv` is read by default from `donnees/dictionnaires/`. If it is missing, place names are only guessed from their capital letter.
@@ -184,7 +196,9 @@ The index (`index_breton/`) holds the sentences, their Apertium lemmas and one b
 ```bash
 systemd-inhibit --what=sleep:idle python3 rag_breton_preparation.py \
   bre_wikipedia_2021_100K/bre_wikipedia_2021_100K-sentences.txt \
-  wikipedia_br_2024.txt ofis_br_fr.tsv tatoeba_br_fr.tsv korpus_oplb.tsv
+  wikipedia_br_2024.txt ofis_br_fr.tsv tatoeba_br_fr.tsv korpus_oplb.tsv \
+  hf_cx_corpora_br_fr.tsv hf_wikimedia_br_fr.tsv hf_gatitos_br_fr.tsv \
+  hf_gnome_br_fr.tsv hf_ubuntu_br_fr.tsv
 ```
 
 - Duplicates between sources are removed.
@@ -269,5 +283,6 @@ Apertium and apertium-br-fr (GPL 2), llama.cpp (MIT), Gemma 4 (Apache 2.0) and b
 - gweltou (Gweltaz DG), [wikipedia-br-20240325](https://huggingface.co/datasets/gweltou/wikipedia-br-20240325), Hugging Face.
 - Office public de la langue bretonne: [breton-french-corpus](https://github.com/Ofis-publik-ar-brezhoneg/breton-french-corpus) (CC BY 4.0), [open data](https://www.fr.brezhoneg.bzh/212-donnees-libres-de-droits.htm) (ODbL).
 - Tatoeba, via OPUS: J. Tiedemann (2012), *Parallel Data, Tools and Interfaces in OPUS*, LREC'12.
+- [Bretagne](https://huggingface.co/Bretagne) organisation on Hugging Face, "BR - Traduction (propre)" collection; Wikimedia [Content Translation](https://www.mediawiki.org/wiki/Content_translation); GATITOS: A. Jones et al. (2023), *Bilex Rx: Lexical Data Augmentation for Massively Multilingual Machine Translation*, arXiv:2303.15265.
 - [Apertium](https://www.apertium.org) and [apertium-br-fr](https://github.com/apertium/apertium-br-fr).
 - Yann-Bêr Rivalin and Mélanie Jouitteau (2026), *Kontan-kaoz* [dataset], Zenodo. [doi.org/10.5281/zenodo.18220727](https://doi.org/10.5281/zenodo.18220727)
