@@ -27,7 +27,7 @@ Les commandes se lancent depuis le dossier du projet.
 python3 evaluation/echantillon_kenstur.py ~/Documents/autogramm/bretonconlls -n 200 --sortie tests/Autogramm
 ```
 
-La graine est fixée (20261209) : avec le même corpus et le même index, on retrouve le même échantillon. Le script écrit `echantillon.tsv`, `kenstur_br.txt` (à traduire), `kenstur_fr.txt` (la référence), `recouvrements.tsv` et `rapport.txt`.
+La graine est fixée (42, comme partout dans le projet) : avec le même corpus et le même index, on retrouve le même échantillon. Le script écrit `echantillon.tsv`, `kenstur_br.txt` (à traduire), `kenstur_fr.txt` (la référence), `recouvrements.tsv` et `rapport.txt`.
 
 **2. Traduire avec chaque outil**, en gardant une traduction par ligne :
 

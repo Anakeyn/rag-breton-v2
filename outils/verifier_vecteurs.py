@@ -51,7 +51,7 @@ def main():
     if not os.path.exists(npy):
         sys.exit(f"Pas de vecteurs dans {args.index} (index par les mots seulement).")
     enregistres = np.load(npy, mmap_mode="r")
-    choix = sorted(random.Random(1).sample(range(len(enregistres)), min(args.n, len(enregistres))))
+    choix = sorted(random.Random(42).sample(range(len(enregistres)), min(args.n, len(enregistres))))
     try:
         nouveaux = normaliser_vecteurs(embeddings([phrases[i]["br"] for i in choix], args))
     except requests.RequestException:

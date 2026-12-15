@@ -45,7 +45,7 @@ import random
 import sys
 
 TIRAGES = 1000
-GRAINE = 20261209
+GRAINE = 42
 MODELE_COMET = "Unbabel/wmt22-comet-da"
 
 

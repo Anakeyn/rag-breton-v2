@@ -27,7 +27,7 @@ Commands are run from the project folder. Script names, options and messages are
 python3 evaluation/echantillon_kenstur.py ~/Documents/autogramm/bretonconlls -n 200 --sortie tests/Autogramm
 ```
 
-The random seed is fixed (20261209): with the same corpus and the same index, you get the same sample. The script writes `echantillon.tsv`, `kenstur_br.txt` (to translate), `kenstur_fr.txt` (the reference), `recouvrements.tsv` (overlaps with the index) and `rapport.txt` (report).
+The random seed is fixed (42, as everywhere in the project): with the same corpus and the same index, you get the same sample. The script writes `echantillon.tsv`, `kenstur_br.txt` (to translate), `kenstur_fr.txt` (the reference), `recouvrements.tsv` (overlaps with the index) and `rapport.txt` (report).
 
 **2. Translate with each tool**, keeping one translation per line:
 

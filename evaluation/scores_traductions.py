@@ -40,7 +40,7 @@ import unicodedata
 from sacrebleu.metrics import BLEU, CHRF
 
 TIRAGES = 1000
-GRAINE = 20261209
+GRAINE = 42
 
 
 def lire(chemin):

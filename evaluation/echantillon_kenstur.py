@@ -53,7 +53,7 @@ except ImportError:                       # hors du dossier du projet
     MOTS_MAX = 40
     RE_FIN_PHRASE = re.compile(r"(?<=[.?!…])\s+(?=[«\"“]?\s*[A-ZÀ-ÖØ-Þ])")
 
-GRAINE = 20261209
+GRAINE = 42
 SEUIL_PROCHE = 0.90                       # similarité au-delà de laquelle on écarte
 RE_NOTATION = re.compile(r"[*#\[\]()/{}]|^\s*\?")
 
