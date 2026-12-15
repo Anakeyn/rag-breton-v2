@@ -43,6 +43,13 @@ embedding = "http://127.0.0.1:8081/v1"     # bge-m3 : recherche par le sens
 embedding = "lm-kit/text-embedding-bge-m3"
 lot_embedding = 64                      # phrases envoyées par requête d'embedding
 chat = ""                               # vide : le modèle annoncé par le serveur de chat
+# 0 : toujours la réponse la plus probable, la même à chaque fois (évaluations).
+# 0,2 à 0,3 : traduction un peu plus variée ; au-delà, Gemma s'éloigne du texte.
+temperature = 0.0
+# graine du tirage au sort quand la température dépasse 0 : même graine, même
+# texte, même résultat (évaluations reproductibles) ; -1 = tirage différent à
+# chaque fois
+graine = 42
 
 
 # Lancement des serveurs par demarrer_serveurs.py

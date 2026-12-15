@@ -26,6 +26,7 @@ CLES_OBLIGATOIRES = [
     "apertium.paire", "apertium.paquets", "apertium.dossiers", "apertium.lot",
     "serveurs.chat", "serveurs.embedding",
     "modeles.embedding", "modeles.lot_embedding", "modeles.chat",
+    "modeles.temperature", "modeles.graine",
     "pretraitement.abreviations", "pretraitement.caracteres",
     "chemins.index", "chemins.complements", "chemins.variantes", "chemins.toponymes",
     "consignes.systeme", "consignes.systeme_mot_a_mot", "consignes.legende_mot_a_mot",

@@ -421,9 +421,12 @@ def main():
                    help="afficher la réflexion du modèle (Gemma 4…) au lieu d'un compteur")
     p.add_argument("--max-tokens", type=int, default=8000,
                    help="longueur maximale de la réponse, réflexion comprise (0 = sans limite)")
-    p.add_argument("--temperature", type=float, default=0.0,
-                   help="0 = réponse la plus probable, sans fantaisie (défaut) ; "
-                        "monter vers 0,7 pour plus de variété")
+    p.add_argument("--temperature", type=float, default=reglage("modeles.temperature"),
+                   help="0 = réponse la plus probable, sans fantaisie ; monter vers "
+                        "0,3 pour plus de variété (défaut : celle de la configuration)")
+    p.add_argument("--graine", type=int, default=reglage("modeles.graine"),
+                   help="graine du tirage au sort si la température dépasse 0 : même "
+                        "graine, même résultat ; -1 = au hasard (défaut : configuration)")
     p.add_argument("--delai", type=int, default=600,
                    help="abandon si le serveur reste muet plus de N secondes (défaut 600)")
 
@@ -458,7 +461,8 @@ def main():
                    help="avec --memoire : N phrases proches par phrase (défaut 2)")
     p.add_argument("--voir-contexte", action="store_true")
     p.add_argument("--voir-reflexion", action="store_true")
-    p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument("--temperature", type=float, default=reglage("modeles.temperature"))
+    p.add_argument("--graine", type=int, default=reglage("modeles.graine"))
     p.add_argument("--max-tokens", type=int, default=8000)
     p.add_argument("--delai", type=int, default=600)
 

@@ -193,6 +193,9 @@ def generer(question, documents, args, mesures=None):
     }
     if args.max_tokens:
         corps["max_tokens"] = args.max_tokens
+    graine = getattr(args, "graine", -1)
+    if graine is not None and graine >= 0:     # tirage reproductible (llama-server)
+        corps["seed"] = graine
     corps["stream_options"] = {"include_usage": True}   # nombre de tokens en fin de flux
     mesures = {} if mesures is None else mesures
     t_envoi = time.monotonic()
