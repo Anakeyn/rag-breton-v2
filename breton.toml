@@ -9,7 +9,7 @@
 # Les chemins relatifs sont comptés à partir du dossier de ce fichier.
 #
 # Les règles de grammaire, les mutations et les dérivés sont dans le module de
-# langue (langues/breton/, choisi par [langues] module) : ce sont des
+# paire (paires/br_fr/, choisi par [langues] module) : ce sont des
 # programmes, pas des réglages.
 
 
@@ -18,9 +18,9 @@ source = "br"
 cible = "fr"
 nom_source = "breton"
 nom_cible = "français"
-# module de langue : règles de grammaire, mutations, notes (langues/breton/) ;
-# "langues.aucune" pour travailler sans règles propres à la langue
-module = "langues.breton"
+# module de paire : règles de grammaire, mutations, notes (paires/br_fr/) ;
+# "paires.aucune" pour travailler sans règles propres à la langue
+module = "paires.br_fr"
 # un mot : lettres, avec « c'h » à l'intérieur (merc'hed)
 motif_mot = "[^\\W\\d_]+(?:'h[^\\W\\d_]*)*"
 # lettres qu'Apertium coupe à l'apostrophe dans un mot inconnu (troc'hiñ)

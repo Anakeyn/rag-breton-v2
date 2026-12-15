@@ -66,7 +66,7 @@ def demuter_inconnus(textes, automorf, connus=frozenset()):
     en_contexte = inconnus_en_contexte(textes, automorf)
     mots = {m.lower() for t in textes for m in RE_MOT.findall(t)}
     # formes de kaout (avoir) après en / he / o : jamais démutées (doa n'est pas
-    # « toa » muté) ; langues.breton.grammaire.recoller_kaout les rattache au pronom
+    # « toa » muté) ; paires.br_fr.grammaire.recoller_kaout les rattache au pronom
     inconnus = (mots_inconnus(mots, automorf) & set().union(*en_contexte)) - set(FORMES_KAOUT)
     candidats = {m: formes_d_origine(m) for m in inconnus}
     a_tester = {c for cs in candidats.values() for c in cs if c not in connus}

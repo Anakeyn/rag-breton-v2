@@ -20,7 +20,7 @@ from commun.apertium import (
     normaliser,
     traduire_lemmes,
 )
-from langues.breton.morphologie import FORMES_KAOUT, derivations, formes_d_origine
+from paires.br_fr.morphologie import FORMES_KAOUT, derivations, formes_d_origine
 
 
 # Étiquettes Apertium -> français. Une étiquette absente est gardée telle quelle.

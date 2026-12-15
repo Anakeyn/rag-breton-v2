@@ -80,9 +80,10 @@ Organisation du code :
     apertium.py    lemmatisation, analyse, dictionnaire bilingue (Apertium)
     bge_m3.py      un texte -> un vecteur (bge-m3 servi par llama-server)
     textes.py      complements.tsv, variantes.tsv, découpage en phrases
-    langue.py      chargement du module de langue ([langues] module)
-  langues/       ce qui est propre à une langue (interface : langues/__init__.py)
-    breton/        grammaire.py (règles, mot à mot), morphologie.py (mutations)
+    paire.py       chargement du module de paire ([langues] module)
+  paires/        ce qui est propre à une paire (interface : paires/__init__.py)
+    br_fr/         breton vers français : grammaire.py (règles, mot à mot),
+                   morphologie.py (mutations, dérivés)
     aucune/        module vide : aucune règle
   preparation/   une seule fois, ou quand le corpus change (rag_breton_preparation.py)
     corpus.py      lecture du fichier de Leipzig, encodages, sources Wikipédia
@@ -93,7 +94,7 @@ Organisation du code :
     fiches.py      fiches de relecture HTML, Excel, TSV
 La préparation écrit l'index, la traduction ne fait que le lire ; commun/ ne
 dépend d'aucun des deux autres dossiers ; le moteur n'appelle le module de
-langue qu'à travers commun/langue.py.
+langue qu'à travers commun/paire.py.
 
 Dépendances :
   sudo apt install apertium apertium-br-fr      # analyseur morphologique breton (lt-proc)

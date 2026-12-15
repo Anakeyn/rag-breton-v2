@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Anakeyn – Pierre Rouarch
 """
-Modules de langue. Le moteur (rag_breton.py, traduction/) ne sait rien de la
-langue traitée : tout ce qui lui est propre est dans langues/<langue>/, choisi
+Modules de paire de langues. Le moteur (rag_breton.py, traduction/) ne sait
+rien de la paire traitée : tout ce qui lui est propre est dans paires/<paire>/
+(par exemple paires/br_fr pour le breton vers le français), choisi
 par la configuration (section [langues], clé module) et chargé par
-commun/langue.py.
+commun/paire.py.
 
-Un module de langue fournit les fonctions suivantes. Celles qui manquent sont
-remplacées par celles de langues/aucune (qui ne font rien), si bien qu'un
+Un module de paire fournit les fonctions suivantes. Celles qui manquent sont
+remplacées par celles de paires/aucune (qui ne font rien), si bien qu'un
 nouveau module peut commencer vide.
 
   analyse_complete(textes, automorf, autobil, complements, toponymes)

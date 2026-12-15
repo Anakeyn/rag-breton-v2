@@ -4,7 +4,7 @@
 Outils de texte communs à toutes les langues : fichiers personnels
 (complements.tsv, variantes.tsv) et découpage d'un texte en phrases.
 Rien ici ne dépend de la langue traitée ; ce qui en dépend est dans
-langues/<langue>/ (voir commun/langue.py).
+paires/<paire>/ (voir commun/paire.py).
 """
 
 import os
@@ -66,7 +66,7 @@ def appliquer_variantes(texte, variantes, zones_protegees=None):
     majuscule initiale. Renvoie le texte et la liste des remplacements faits.
     zones_protegees(texte) donne les passages à laisser intacts (début, fin),
     par exemple les citations dans la langue cible : fourni par le module de
-    langue (langue().zones_protegees)."""
+    langue (paire().zones_protegees)."""
     texte = normaliser(texte)
     faits = []
     morceaux, debut = [], 0

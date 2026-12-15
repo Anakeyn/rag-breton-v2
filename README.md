@@ -226,21 +226,21 @@ python3 interface_web.py --config ma_config.toml
 export RAG_CONFIG=ma_config.toml      # ou pour toute la session
 ```
 
-## Moteur et module de langue
+## Moteur et module de paire
 
 Le moteur (recherche, dialogue avec le modèle, fiches) ne sait rien du breton. Ce qui est propre à une langue se trouve à deux endroits :
 
 - **les réglages et les consignes**, dans le fichier de configuration (`breton.toml`) : paire Apertium, modèles, chemins, abréviations, consignes données au modèle, forme d'un mot ;
-- **les règles de grammaire**, dans un module de langue, `langues/breton/` : analyse et mot à mot (`grammaire.py`), mutations, formes de *kaout* et dérivés (`morphologie.py`). Ce sont des programmes, pas des réglages.
+- **les règles de grammaire**, dans un module de paire, `paires/br_fr/` : analyse et mot à mot (`grammaire.py`), mutations, formes de *kaout* et dérivés (`morphologie.py`). Ce sont des programmes, pas des réglages.
 
 Le module est choisi dans la configuration :
 
 ```toml
 [langues]
-module = "langues.breton"
+module = "paires.br_fr"
 ```
 
-Le module `langues.aucune` ne contient aucune règle : le modèle travaille alors avec la recherche hybride et, s'il y en a une, la paire Apertium. C'est le point de départ d'une autre langue ou d'un RAG sectoriel. Les fonctions qu'un module de langue peut fournir sont décrites dans `langues/__init__.py` ; celles qui manquent sont remplacées par celles du module vide.
+Le module `paires.aucune` ne contient aucune règle : le modèle travaille alors avec la recherche hybride et, s'il y en a une, la paire Apertium. C'est le point de départ d'une autre langue ou d'un RAG sectoriel. Les fonctions qu'un module de paire peut fournir sont décrites dans `paires/__init__.py` ; celles qui manquent sont remplacées par celles du module vide.
 
 ## Organisation du code
 
@@ -253,16 +253,16 @@ demarrerWeb.sh              démarre le serveur de Gemma et l'interface
 breton.toml                 configuration : langues, Apertium, modèles, chemins, consignes
 complements.tsv             dictionnaire personnel : sens et expressions
 variantes.tsv               graphies dialectales → breton unifié
-commun/                     configuration, appels à Apertium, vecteurs bge-m3, textes, choix du module de langue
-langues/breton/             règles propres au breton : grammaire, mutations, dérivés
-langues/aucune/             module de langue vide (aucune règle)
+commun/                     configuration, appels à Apertium, vecteurs bge-m3, textes, choix du module de paire
+paires/br_fr/               règles du breton vers le français : grammaire, mutations, dérivés
+paires/aucune/              module de paire vide (aucune règle)
 preparation/                lecture des corpus, écriture de l'index, données de l'Office
 traduction/                 recherche, mémoire, dialogue avec Gemma, fiches
 outils/complements/         enrichir complements.tsv et variantes.tsv
 evaluation/                 scripts de comparaison des traducteurs
 ```
 
-Les règles de grammaire sont dans `langues/breton/grammaire.py` ; les consignes de Gemma et les réglages (serveurs, modèles, chemins) dans `breton.toml`.
+Les règles de grammaire sont dans `paires/br_fr/grammaire.py` ; les consignes de Gemma et les réglages (serveurs, modèles, chemins) dans `breton.toml`.
 
 ## Autres traducteurs breton → français en local
 
