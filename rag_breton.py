@@ -102,7 +102,7 @@ import shutil
 import sys
 import time
 
-from commun.apertium import lemmatiser, message_installation, trouver_automorf
+from commun.apertium import lemmatiser, message_installation, normaliser, trouver_automorf
 from commun.config import (
     charger_phrases,
     chemin_reglage,
@@ -120,13 +120,48 @@ from traduction.gemma import (
     modele_chat,
     verifier_serveur,
 )
-from traduction.grammaire import MOTS_MAX, RE_FIN_PHRASE, decouper_longue
+from traduction.grammaire import (
+    MOTS_MAX,
+    RE_FIN_PHRASE,
+    charger_complements,
+    charger_variantes,
+    decouper_longue,
+)
 from traduction.recherche import afficher, recherche_hybride
+
+
+def entrees_personnelles(mot, args, automorf):
+    """Ce que complements.tsv et variantes.tsv disent du mot : forme unifiée si
+    c'est une variante, traduction si le mot (ou son lemme) est un complément.
+    Renvoie (lignes à afficher, forme unifiée ou None)."""
+    lignes, unifiee = [], None
+    forme = normaliser(mot.strip())
+    for motif, cible in charger_variantes(args.variantes):
+        if motif.fullmatch(forme):
+            unifiee = cible
+            lignes.append(f"{mot} : variante de « {cible} »  (variantes.tsv)")
+            break
+    complements = charger_complements(args.complements)
+    essais = [mot] + ([unifiee] if unifiee else [])
+    for e in list(essais):
+        essais += lemmatiser([e], automorf)[0]
+    vus = set()
+    for e in essais:
+        cle = " ".join(normaliser(e).lower().split())
+        if cle in complements and cle not in vus:
+            vus.add(cle)
+            lignes.append(f"{e} : {complements[cle]}  (complements.tsv)")
+    return lignes, unifiee
 
 
 def cmd_mot(args, automorf):
     phrases = charger_phrases(args.index)
+    lignes, unifiee = entrees_personnelles(args.mot, args, automorf)
+    for ligne in lignes:
+        print(ligne)
     cibles = set(lemmatiser([args.mot], automorf)[0])
+    if unifiee:                       # chercher aussi la forme unifiée dans le corpus
+        cibles |= set(lemmatiser([unifiee], automorf)[0])
     trouves = [i for i, p in enumerate(phrases) if cibles & set(p["lemmes"])]
     print(f"Lemme(s) {sorted(cibles)} : {len(trouves)} phrase(s).")
     afficher(phrases, trouves[: args.n])
@@ -348,9 +383,12 @@ def main():
     _add = sp.add_parser
     sp.add_parser = lambda *a, **k: _add(*a, parents=[generales], **k)
 
-    p = sp.add_parser("mot", help="concordance d'un mot (toutes ses formes mutées)")
+    p = sp.add_parser("mot", help="concordance d'un mot (toutes ses formes mutées), "
+                                  "avec son entrée de complements.tsv ou variantes.tsv")
     p.add_argument("mot")
     p.add_argument("-n", type=int, default=30)
+    p.add_argument("--complements", default=chemin_reglage("chemins.complements"))
+    p.add_argument("--variantes", default=chemin_reglage("chemins.variantes"))
 
     p = sp.add_parser("cherche", help="recherche hybride sans LLM")
     p.add_argument("requete")
