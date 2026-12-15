@@ -1083,11 +1083,21 @@ def appliquer_complements(mots, complements, dico, source=None):
                 k = j
                 break
         else:
+            # forme absente, mais lemme présent : « displegañ → expliquer » vaut
+            # aussi pour a zisplego (futur), qui garde son temps et sa personne
+            analyses = mots[k][1]
+            if source is None and analyses and "+" not in analyses[0]:
+                categorie = premieres_etiquettes(analyses)[:1]
+                lemme = " ".join(normaliser(lemme_de(analyses)).split())
+                if categorie and categorie[0] in COMPLEMENT_PAR_LEMME and lemme in complements:
+                    dico[analyses[0]] = complements[lemme]
             resultat.append(mots[k])
             k += 1
     return resultat
 
 
+# catégories pour lesquelles un complément s'applique aussi aux formes fléchies
+COMPLEMENT_PAR_LEMME = {"vblex", "n", "adj"}
 PONCTUATION_DEBUT = {".", "!", "?", ":", ";", "…"}
 
 
@@ -1257,6 +1267,25 @@ def appliquer_regles(mots, dico):
             if resultat and normaliser(resultat[-1][0]).lower() == "e":
                 resultat[-1] = (resultat[-1][0], ["e<vpart><obj>"])
             resultat.append((forme, [analyse]))
+        elif forme in ("o", "O") and etiquettes[:1] == ["n"] and k + 1 < len(mots):
+            # « o » lu comme la lettre o : possessif devant un nom ou un adjectif
+            # (o labour = leur travail), pronom devant un participe (o skoliataet =
+            # les a scolarisés), particule devant un infinitif (o labourat = en
+            # train de travailler)
+            suivant = premieres_etiquettes(mots[k + 1][1])
+            if suivant[:1] in (["n"], ["adj"], []) and not est_ponctuation(mots[k + 1]):
+                analyse, sens = "o-pos<rgl>", "leur (possessif)"
+            elif "pp" in suivant:
+                analyse, sens = "o-obj<rgl>", "les (pronom complément)"
+            elif suivant[:1] == ["vblex"]:
+                analyse, sens = "o<vpart><ger>", ""
+            else:
+                analyse, sens = None, None
+            if analyse:
+                dico[analyse] = sens
+                resultat.append((forme, [analyse]))
+            else:
+                resultat.append((forme, analyses))
         elif (bas == "mort" and k >= 2 and mots[k - 1][0] == "-"
               and (premieres_etiquettes(mots[k - 2][1])[:1] == ["adj"]
                    or "pp" in premieres_etiquettes(mots[k - 2][1]))):
@@ -1583,6 +1612,9 @@ MOTS_INTERROGATIFS = {"petra", "piv", "perak", "pelec'h", "penaos", "pegoulz",
 
 # gant et ses formes conjuguées : ganin, ganit, gantañ, ganti, ganeomp, ganeoc'h, ganto
 RE_GANT = re.compile(r"gant|ganin|ganit|gantañ|ganti|ganeomp|ganeoc'h|ganto")
+# a ra / a vez graet … eus : ober X eus Y = appeler Y « X »
+RE_OBER_EUS = re.compile(r" a (?:ra|rae|reas|raio|rafe|reer|vez graet|veze graet|vo graet|zo graet)"
+                         r"(?: \S+){0,5}? eus ")
 RE_POSSESSION = re.compile(r" (?:'zo|a zo) (?:" + RE_GANT.pattern + r") ")
 
 
@@ -1643,6 +1675,11 @@ def notes_constructions(mots):
     # Apertium rend « he deus » ou « gant ma » en un seul mot : on cherche dans
     # le texte recollé plutôt que mot par mot
     texte = " " + " ".join(normaliser(f).lower().replace("’", "'") for f, _ in mots) + " "
+    if RE_OBER_EUS.search(texte):
+        note("TOURNURE « ober X eus Y » : appeler Y « X ».",
+             "« ober X eus Y » = appeler Y « X », nommer Y ainsi : Lukian Kergoat a ra "
+             "SDEG eus an anadenn-mañ = Lukian Kergoat appelle ce phénomène SDEG ; "
+             "« X » a vez graet eus Y = on appelle Y « X ». Ce n'est pas « faire de ».")
     if RE_POSSESSION.search(texte):
         note("POSSESSION « … 'zo / a zo gant X » : X a …",
              "« [quelque chose] 'zo gant X » ou « … a zo gant X » = « X a [quelque chose] », "
@@ -1768,6 +1805,11 @@ def zones_francaises(texte):
     return [c.span(1) for c in RE_CITATION.finditer(texte) if mots_de_citation(c.group(1))]
 
 
+def tasser(texte):
+    """Sans espaces, apostrophes ni traits d'union : « c'est pas » -> « cestpas »."""
+    return re.sub(r"[\s'’\-]", "", texte)
+
+
 def proteger_citations_francaises(mots, citations, dico):
     """Regroupe chaque citation française en une unité protégée, non traduite."""
     if not citations:
@@ -1780,15 +1822,17 @@ def proteger_citations_francaises(mots, citations, dico):
             k += 1
             continue
         for citation in citations:
-            vus, j = [], k
-            while j < len(mots) and len(vus) < len(citation):
+            # comparaison lettre à lettre, sans espaces ni apostrophes : Apertium
+            # découpe « c'est » en c + ' + est, la citation garde « c'est »
+            cible, vus, j = tasser("".join(citation)), "", k
+            while j < len(mots) and len(vus) < len(cible):
                 if not mots[j][1] or not premieres_etiquettes(mots[j][1])[:1] \
                         or premieres_etiquettes(mots[j][1])[0] not in CATEGORIES_IGNOREES:
-                    vus += [re.sub(r"^[^\w']+|[^\w']+$", "", w) for w in bas[j]]
+                    vus += tasser("".join(re.sub(r"^[^\w']+|[^\w']+$", "", w) for w in bas[j]))
                 j += 1
-            vus = [w for w in vus if w]
-            if vus == citation:
-                forme = recoller_ponctuation(" ".join(f for f, _ in mots[k:j]))
+            if vus and vus == cible:
+                forme = re.sub(r"\s*(['’])\s*", r"\1",
+                               recoller_ponctuation(" ".join(f for f, _ in mots[k:j])))
                 analyse = f"{forme}<np><al><prot>"
                 dico[analyse] = f"{forme} (en français dans le texte)"
                 resultat.append((forme, [analyse]))
