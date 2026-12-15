@@ -69,3 +69,10 @@ laret	lavaret	1 fois ; dit, graphie orale
 #
 # Ajouts validés (a_valider_test6.tsv, 2026-12-15)
 tad kozh	tad-kozh	phrase 31 (« père vieux » au lieu de grand-père) ; même chose pour mamm kozh
+#
+# Ajouts validés (a_valider_1_5.tsv, 2026-12-15)
+c'houviad	kouviad	1 fois ; forme mutée de kouviad (invité) : la variante permet à Apertium de l'analyser
+uf	ur	phrase 13 : coquille (treiñ ur frazenn pe ziv)
+mer'nn	merenn	phrase 169 : 3e30 goude mer'nn = 15h30 (goude merenn = après-midi), forme orale
+vBeijing	Beijing	phrase 96 : coquille (da Veijing / da Beijing)
+Plogonege	Plogoneg e	phrase 92 : « bourc'h Plogonege vo » = Plogoneg e vo (mots collés)
