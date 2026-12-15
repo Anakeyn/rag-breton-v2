@@ -20,7 +20,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from commun.apertium import formes_d_origine, normaliser  # noqa: E402
+from commun.apertium import normaliser  # noqa: E402
+from langues.breton.morphologie import formes_d_origine  # noqa: E402
 
 RE_INCONNU = re.compile(r"^\s*(.+?) : INCONNU d'Apertium")
 

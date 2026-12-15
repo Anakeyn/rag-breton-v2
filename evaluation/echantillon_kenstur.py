@@ -48,7 +48,7 @@ from collections import defaultdict
 # le script est dans evaluation/ : on cherche traduction/ dans le dossier parent
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
-    from traduction.grammaire import MOTS_MAX, RE_FIN_PHRASE
+    from commun.textes import MOTS_MAX, RE_FIN_PHRASE
 except ImportError:                       # hors du dossier du projet
     MOTS_MAX = 40
     RE_FIN_PHRASE = re.compile(r"(?<=[.?!…])\s+(?=[«\"“]?\s*[A-ZÀ-ÖØ-Þ])")

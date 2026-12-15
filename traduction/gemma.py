@@ -13,16 +13,11 @@ import time
 
 import requests
 
-from commun.apertium import demuter_inconnus, gloses, traduction_apertium, trouver_autobil
+from commun.apertium import RE_MOT, gloses, traduction_apertium, trouver_autobil
 from commun.config import consigne, duree, reglage
+from commun.langue import langue
+from commun.textes import appliquer_variantes, charger_complements, charger_variantes
 from traduction.memoire import chercher
-from traduction.grammaire import (
-    analyse_complete,
-    appliquer_variantes,
-    charger_complements,
-    charger_toponymes,
-    charger_variantes,
-)
 
 
 # Les consignes (prompts) sont dans le fichier de configuration (breton.toml,
@@ -61,7 +56,7 @@ def contexte(phrases, indices, args, automorf, debut=1):
     variantes = charger_variantes(getattr(args, "variantes", None))
     remplacements = [[] for _ in textes]
     if variantes:
-        resultats = [appliquer_variantes(t, variantes) for t in textes]
+        resultats = [appliquer_variantes(t, variantes, langue().zones_protegees) for t in textes]
         textes = [t for t, _ in resultats]
         remplacements = [r for _, r in resultats]
     complements = charger_complements(getattr(args, "complements", None))
@@ -70,10 +65,10 @@ def contexte(phrases, indices, args, automorf, debut=1):
     demutes = [[] for _ in textes]
     if automorf and not args.sans_gloses:
         try:
-            textes, trouves = demuter_inconnus(
+            textes, trouves = langue().demuter_inconnus(
                 textes, automorf, {c for c in complements if " " not in c})
             for k, t in enumerate(textes):
-                mots = {m.lower() for m in re.findall(r"[^\W\d_]+(?:'h[^\W\d_]*)*", t)}
+                mots = {m.lower() for m in RE_MOT.findall(t)}
                 demutes[k] = [f"{m} → {c}" for m, c in sorted(trouves.items()) if c in mots]
         except (subprocess.SubprocessError, OSError) as e:
             print(f"(démutation des mots inconnus indisponible : {e})", file=sys.stderr)
@@ -85,10 +80,10 @@ def contexte(phrases, indices, args, automorf, debut=1):
     else:
         try:
             if complete:
-                lignes_gloses = analyse_complete(
+                lignes_gloses = langue().analyse_complete(
                     textes, automorf, trouver_autobil(automorf),
                     complements,
-                    charger_toponymes(getattr(args, "toponymes", None), getattr(args, "commune", None)))
+                    langue().charger_toponymes(getattr(args, "toponymes", None), getattr(args, "commune", None)))
             else:
                 lignes_gloses = gloses(textes, automorf, trouver_autobil(automorf))
             if complete:
@@ -153,9 +148,9 @@ def aides_memoire(textes, analyses, args, automorf):
     mam = {}
     if exemples:
         textes_ex = list(dict.fromkeys(e["br"] for e in exemples))
-        res = analyse_complete(textes_ex, automorf, trouver_autobil(automorf),
+        res = langue().analyse_complete(textes_ex, automorf, trouver_autobil(automorf),
                                charger_complements(getattr(args, "complements", None)),
-                               charger_toponymes(getattr(args, "toponymes", None), getattr(args, "commune", None)))
+                               langue().charger_toponymes(getattr(args, "toponymes", None), getattr(args, "commune", None)))
         mam = {t: a["mot_a_mot"] for t, a in zip(textes_ex, res)}
     ajouts = []
     for a, (proches, inconnus) in zip(analyses, trouves):

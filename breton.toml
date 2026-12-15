@@ -8,9 +8,9 @@
 # Ordre de priorité : option de la ligne de commande > ce fichier.
 # Les chemins relatifs sont comptés à partir du dossier de ce fichier.
 #
-# Ce qui reste dans le code : les règles de grammaire bretonne
-# (traduction/grammaire.py) et les tables d'affixes et de mutations
-# (commun/apertium.py). Ce sont des programmes, pas des réglages.
+# Les règles de grammaire, les mutations et les dérivés sont dans le module de
+# langue (langues/breton/, choisi par [langues] module) : ce sont des
+# programmes, pas des réglages.
 
 
 [langues]
@@ -18,6 +18,13 @@ source = "br"
 cible = "fr"
 nom_source = "breton"
 nom_cible = "français"
+# module de langue : règles de grammaire, mutations, notes (langues/breton/) ;
+# "langues.aucune" pour travailler sans règles propres à la langue
+module = "langues.breton"
+# un mot : lettres, avec « c'h » à l'intérieur (merc'hed)
+motif_mot = "[^\\W\\d_]+(?:'h[^\\W\\d_]*)*"
+# lettres qu'Apertium coupe à l'apostrophe dans un mot inconnu (troc'hiñ)
+lettres_apostrophe = ["c'h"]
 
 
 [apertium]

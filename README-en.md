@@ -232,7 +232,21 @@ python3 interface_web.py --config my_config.toml
 export RAG_CONFIG=my_config.toml      # or for the whole session
 ```
 
-The Breton grammar rules (`traduction/grammaire.py`) and the mutation and affix tables (`commun/apertium.py`) stay in the code: they are programs, not settings.
+## Engine and language module
+
+The engine (search, dialogue with the model, review sheets) knows nothing about Breton. What is specific to a language lives in two places:
+
+- **settings and prompts**, in the configuration file (`breton.toml`): Apertium pair, models, paths, abbreviations, prompts given to the model, shape of a word;
+- **grammar rules**, in a language module, `langues/breton/`: analysis and word-for-word gloss (`grammaire.py`), mutations, *kaout* forms and derived words (`morphologie.py`). These are programs, not settings.
+
+The module is chosen in the configuration:
+
+```toml
+[langues]
+module = "langues.breton"
+```
+
+The `langues.aucune` module contains no rules: the model then works with the hybrid search and, if there is one, the Apertium pair. It is the starting point for another language or a sector-specific RAG. The functions a language module can provide are described in `langues/__init__.py`; missing ones are taken from the empty module.
 
 ## Code organisation
 
@@ -245,14 +259,16 @@ demarrerWeb.sh              starts the Gemma server and the interface
 breton.toml                 configuration: languages, Apertium, models, paths, prompts
 complements.tsv             personal dictionary: meanings and expressions
 variantes.tsv               dialectal spellings → standard Breton
-commun/                     reading the configuration, calls to Apertium, bge-m3 vectors
+commun/                     configuration, calls to Apertium, bge-m3 vectors, texts, choice of the language module
+langues/breton/             Breton-specific rules: grammar, mutations, derived words
+langues/aucune/             empty language module (no rules)
 preparation/                reading the corpora, writing the index, Office data
-traduction/                 grammar rules, search, memory, dialogue with Gemma, review sheets
+traduction/                 search, memory, dialogue with Gemma, review sheets
 outils/complements/         enriching complements.tsv and variantes.tsv
 evaluation/                 scripts used to compare the translators
 ```
 
-The grammar rules are in `traduction/grammaire.py`; the Gemma prompts and the settings (servers, models, paths) in `breton.toml`.
+The grammar rules are in `langues/breton/grammaire.py`; the Gemma prompts and the settings (servers, models, paths) in `breton.toml`.
 
 ## Other local Breton → French translators
 

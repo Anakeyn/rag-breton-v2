@@ -77,18 +77,23 @@ Organisation du code :
                               consignes au modèle (--config pour en choisir une autre)
   commun/        outils partagés par les deux phases
     config.py      lecture de la configuration, chemins et état de l'index
-    apertium.py    lemmatisation, analyse, dictionnaire bilingue (Apertium br-fr)
+    apertium.py    lemmatisation, analyse, dictionnaire bilingue (Apertium)
     bge_m3.py      un texte -> un vecteur (bge-m3 servi par llama-server)
+    textes.py      complements.tsv, variantes.tsv, découpage en phrases
+    langue.py      chargement du module de langue ([langues] module)
+  langues/       ce qui est propre à une langue (interface : langues/__init__.py)
+    breton/        grammaire.py (règles, mot à mot), morphologie.py (mutations)
+    aucune/        module vide : aucune règle
   preparation/   une seule fois, ou quand le corpus change (rag_breton_preparation.py)
     corpus.py      lecture du fichier de Leipzig, encodages, sources Wikipédia
     index.py       phrases.jsonl, vecteurs.npy, empreinte, recalcul partiel
   traduction/    à chaque utilisation (rag_breton.py : mot, cherche, demande, phrase, fiche)
-    grammaire.py   mutations, règles, complements.tsv, mot à mot
     recherche.py   BM25, recherche par le sens, fusion RRF
     gemma.py       contexte envoyé au modèle, serveur de chat, réponse, timing
     fiches.py      fiches de relecture HTML, Excel, TSV
 La préparation écrit l'index, la traduction ne fait que le lire ; commun/ ne
-dépend d'aucun des deux autres dossiers.
+dépend d'aucun des deux autres dossiers ; le moteur n'appelle le module de
+langue qu'à travers commun/langue.py.
 
 Dépendances :
   sudo apt install apertium apertium-br-fr      # analyseur morphologique breton (lt-proc)
@@ -120,7 +125,7 @@ from traduction.gemma import (
     modele_chat,
     verifier_serveur,
 )
-from traduction.grammaire import (
+from commun.textes import (
     MOTS_MAX,
     RE_FIN_PHRASE,
     charger_complements,
