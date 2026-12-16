@@ -60,6 +60,7 @@ def contexte(phrases, indices, args, automorf, debut=1):
         resultats = [appliquer_variantes(t, variantes, paire().zones_protegees) for t in textes]
         textes = [t for t, _ in resultats]
         remplacements = [r for _, r in resultats]
+    sources = list(textes)          # phrases montrées au LLM en mode mixte (avant démutation)
     complements = charger_complements(getattr(args, "complements", None))
     # mots inconnus d'Apertium dont la forme non mutée est connue d'Apertium ou
     # de complements.tsv : zivoull -> divoull, c'hevelloù -> kevelloù
@@ -110,8 +111,11 @@ def contexte(phrases, indices, args, automorf, debut=1):
     if complete:
         # --explique : le LLM ne voit AUCUN breton, seulement du français
         # (ses fausses « connaissances » du breton l'emportaient sur l'analyse).
-        for r, (i, g, t) in enumerate(zip(indices, lignes_gloses, traductions), start=debut):
-            bloc = f"[{r}] Mot à mot : {g['mot_a_mot']}"
+        # --mixte : il voit aussi la phrase bretonne, le mot à mot gardant le dernier mot.
+        mixte = getattr(args, "mixte", False)
+        for r, (i, g, t, s) in enumerate(zip(indices, lignes_gloses, traductions, sources), start=debut):
+            bloc = (f"[{r}] Breton : {s}\n    Mot à mot : {g['mot_a_mot']}" if mixte
+                    else f"[{r}] Mot à mot : {g['mot_a_mot']}")
             if phrases[i]["fr"]:
                 bloc += f"\n    Traduction du corpus : {phrases[i]['fr']}"
             if t:
@@ -121,7 +125,8 @@ def contexte(phrases, indices, args, automorf, debut=1):
             if memoire:
                 bloc += memoire[r - debut]
             blocs.append(bloc)
-        legende = consigne("legende_mot_a_mot") + (consigne("legende_memoire") if memoire else "")
+        legende = (consigne("legende_mixte" if mixte else "legende_mot_a_mot")
+                   + (consigne("legende_memoire") if memoire else ""))
         return legende + "\n" + "\n".join(blocs), lignes_gloses
     for r, (i, g, t) in enumerate(zip(indices, lignes_gloses, traductions), start=debut):
         bloc = f"[{r}] {phrases[i]['br']}"

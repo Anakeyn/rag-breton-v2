@@ -282,6 +282,8 @@ def cmd_phrase(args, automorf):
                for k, t in enumerate(lignes, start=1)]
     if not phrases:
         sys.exit("Aucune phrase à analyser.")
+    if args.mixte and (args.direct or not automorf):
+        sys.exit("--mixte demande Apertium (mot à mot) : incompatible avec le mode direct.")
     if not automorf and not args.direct:
         print("(Apertium absent : mode direct, le modèle voit la phrase source "
               "et des exemples de l'index)", file=sys.stderr)
@@ -488,6 +490,9 @@ def main():
     p.add_argument("--exemples", type=int, default=None, metavar="N",
                    help="exemples traduits par phrase : avec --memoire (défaut 2), "
                         "ou en mode direct (défaut 4)")
+    p.add_argument("--mixte", action="store_true",
+                   help="mode mixte : le modèle voit aussi la phrase source, en plus du "
+                        "mot à mot et des notes, qui gardent le dernier mot")
     p.add_argument("--direct", action="store_true",
                    help="mode direct : sans analyse Apertium, le modèle voit la phrase "
                         "source et des exemples traduits tirés de l'index (mode obligé "

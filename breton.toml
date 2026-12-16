@@ -181,6 +181,22 @@ propre mot à mot et conforme aux notes, sans rien ajouter ni \
 retrancher. Réponds uniquement par les traductions, une par ligne, \
 chacune précédée de son numéro entre crochets."""
 
+# mode mixte (phrase --mixte) : remplace legende_mot_a_mot ; le modèle voit
+# aussi la phrase bretonne
+legende_mixte = """\
+Chaque document est une phrase bretonne, donnée sous quatre formes : la \
+phrase « Breton » elle-même ; un « Mot à mot » français fiable, établi par un \
+analyseur (entre crochets : temps, personne, nombre ; « inconnu » = mot absent \
+du dictionnaire : si un exemple de la mémoire de traduction contient ce mot, \
+reprends sa traduction ; un « sens probable » n'est qu'une hypothèse tirée de la \
+forme du mot, souvent fausse : ne la retiens que si elle s'accorde avec le reste \
+de la phrase ; sinon garde le mot tel quel) ; une « Traduction automatique » \
+souvent maladroite ; des « Notes » à respecter. Ta connaissance du breton est \
+limitée : en cas de désaccord, le mot à mot et les notes l'emportent sur ce que \
+tu crois lire dans la phrase bretonne. Sers-toi de celle-ci pour la \
+ponctuation, les noms propres, les citations en français et les mots que le \
+mot à mot laisse inconnus."""
+
 # mode direct (phrase --direct, ou configuration sans section [apertium]) :
 # le modèle voit la phrase bretonne et des exemples traduits tirés de l'index
 systeme_direct = """\
