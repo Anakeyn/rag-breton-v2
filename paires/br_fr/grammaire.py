@@ -474,7 +474,10 @@ def proteger_noms_propres(mots, dico, toponymes=None):
 
     # listes : Nom , Nom , Nom (au moins trois)
     def nom(m):
-        return a_majuscule(m[0]) and lemme_de(m[1]) not in TITRES and not est_ponctuation(m)
+        # tous les mots à majuscule (sauf articles) : pas « En o zouez » (parmi eux)
+        return (a_majuscule(m[0]) and lemme_de(m[1]) not in TITRES and not est_ponctuation(m)
+                and all(a_majuscule(w) or normaliser(w).lower() in ARTICLES
+                        for w in m[0].split()))
     def virgule(m):
         return m[0] == ","
     dans_liste, k = set(), 0
@@ -1234,7 +1237,12 @@ def appliquer_regles(mots, dico):
             if resultat and normaliser(resultat[-1][0]).lower() == "e":
                 resultat[-1] = (resultat[-1][0], ["e<vpart><obj>"])
             resultat.append((forme, [analyse]))
-        elif forme in ("o", "O") and etiquettes[:1] == ["n"] and k + 1 < len(mots):
+        elif (forme in ("o", "O") and k + 1 < len(mots)
+              and (etiquettes[:1] == ["n"]
+                   or (etiquettes[:2] == ["prn", "obj"]
+                       and premieres_etiquettes(mots[k + 1][1])[:1] in (["n"], ["adj"], [])
+                       and not est_ponctuation(mots[k + 1])))):
+            # « o » lu comme pronom devant un nom (roll o brizharguzennoù) : possessif
             # « o » lu comme la lettre o : possessif devant un nom ou un adjectif
             # (o labour = leur travail), pronom devant un participe (o skoliataet =
             # les a scolarisés), particule devant un infinitif (o labourat = en
