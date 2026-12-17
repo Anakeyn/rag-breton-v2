@@ -916,7 +916,7 @@ def charger_toponymes(chemin, commune=None):
         return {}
     cle_cache = (chemin, (commune or "").lower())
     if cle_cache not in _TOPONYMES:
-        toponymes = {}
+        toponymes, communes = {}, []
         with open(chemin, encoding="utf-8") as f:
             for ligne in f:
                 if ligne.startswith("#") or "\t" not in ligne:
@@ -932,6 +932,21 @@ def charger_toponymes(chemin, commune=None):
                 else:
                     choisi = ""
                 toponymes[cle_toponyme(breton)] = choisi.strip()
+                if sorte == "Kumun":
+                    communes.append((breton, francais.strip()))
+        # nom de commune abrégé : Pont-ar-Veuzenn pour Pont-ar-Veuzenn-Kimerc'h
+        # (Pont-de-Buis-lès-Quimerc'h), si une seule commune commence ainsi ;
+        # deux morceaux au moins, et jamais à la place d'un nom déjà connu
+        prefixes = {}
+        for breton, francais in communes:
+            morceaux = breton.split("-")
+            for n in range(2, len(morceaux)):
+                if normaliser(morceaux[n - 1]).lower() in ARTICLES:
+                    continue                    # pas « Pont-ar »
+                prefixes.setdefault(cle_toponyme("-".join(morceaux[:n])), set()).add(francais)
+        for cle, noms in prefixes.items():
+            if len(noms) == 1 and cle not in toponymes:
+                toponymes[cle] = next(iter(noms))
         _TOPONYMES[cle_cache] = toponymes
     return _TOPONYMES[cle_cache]
 
@@ -1655,11 +1670,9 @@ def notes_constructions(mots):
     return notes
 
 
-# Élément mis en tête avant le verbe conjugué (ordre breton) : complément devant
-# « en deus » (Meur a levr en deus troet = il a traduit plusieurs livres) ou
-# attribut devant bezañ (Sabatuet mik e voe = il fut complètement stupéfait ;
-# Paotr Plogoneg eo Lukian = Lukian est un gars de Plogonnec). Sans cette note,
-# le modèle tournait au passif ou perdait le sujet.
+# Complément mis en tête devant « en deus », « he doa »… (ordre breton) : Meur a
+# levr en deus troet = il a traduit plusieurs livres. Sans cette note, le modèle
+# tournait au passif et perdait le sujet.
 RE_KAOUT = re.compile(r"^(en|he|o|hon|ho|am|az) (deus|deveus|doa|devoa|devo|defe|dije)$")
 SUJETS_KAOUT = {"en": "il", "he": "elle", "o": "ils / elles", "hon": "nous", "ho": "vous",
                 "am": "je", "az": "tu"}
@@ -1668,7 +1681,7 @@ CATEGORIES_EN_TETE = {"n", "adj", "num", "det", "np", ""}
 
 def ordre_en_tete(mots):
     """(note courte, note pour le modèle) si la phrase commence par un groupe
-    nominal ou adjectival suivi du verbe conjugué, sinon None."""
+    nominal suivi d'une forme de kaout (en deus, he doa…), sinon None."""
     debut = next((k for k, m in enumerate(mots) if any(c.isalnum() for c in m[0])), None)
     if debut is None:
         return None
@@ -1688,9 +1701,6 @@ def ordre_en_tete(mots):
         if est_ponctuation(m) and m[0] not in ("-",):
             return None
         if e[:1] == ["vpart"]:
-            if forme in ("e", "ez") and i + 1 < len(mots) and mots[i + 1][1] \
-                    and lemme_de(mots[i + 1][1]) == "bezañ":
-                return _note_attribut(mots, debut, i, i + 1)
             return None
         if e[:1] == ["vblex"]:
             tete = re.sub(r" ?- ?", "-", recoller_ponctuation(" ".join(f for f, _ in mots[debut:i])))
@@ -1701,26 +1711,11 @@ def ordre_en_tete(mots):
                         f"complément du verbe : le sujet est « {sujet} », marqué par « {m[0]} ». "
                         f"En français : {sujet} + avoir + participe + {tete} (Meur a levr en "
                         f"deus troet = il a traduit plusieurs livres), pas un passif.")
-            if (lemme_de(m[1]) == "bezañ" and "pp" not in e and "inf" not in e
-                    and forme not in ("'zo", "zo", "’zo")):   # Soñj 'zo gant… = possession
-                return _note_attribut(mots, debut, i, i)
+            # pas de note pour un attribut devant bezañ (Stag-tre eo Anne) : essayée
+            # sur les extraits 6 et 7, elle n'a rien réparé et a fait recopier
+            # l'ordre breton (« Très attachée est Anne »)
             return None
     return None
-
-
-def _note_attribut(mots, debut, fin_tete, verbe):
-    """Note pour un attribut mis en tête devant bezañ (e voe, eo, e oa…)."""
-    apres = mots[verbe + 1] if verbe + 1 < len(mots) else None
-    if apres and apres[1] and "pp" in premieres_etiquettes(apres[1]) \
-            and lemme_de(apres[1]) != "bezañ":
-        return None                        # passif : e vo kinniget = sera présenté
-    tete = re.sub(r" ?- ?", "-", recoller_ponctuation(" ".join(f for f, _ in mots[debut:fin_tete])))
-    etre = mots[verbe][0]
-    return (f"ORDRE : « {tete} » (attribut) mis en tête, puis « {etre} ».",
-            f"« {tete} » est l'attribut, placé en tête pour le mettre en relief ; le sujet "
-            f"suit le verbe « {etre} » ou se déduit du contexte. En français : sujet + être "
-            f"+ attribut (Sabatuet mik e voe = il fut complètement stupéfait ; Paotr "
-            f"Plogoneg eo Lukian = Lukian est un gars de Plogonnec).")
 
 
 # « he » + auxiliaire « avoir » (3e personne du féminin) : he deus, he doa…
