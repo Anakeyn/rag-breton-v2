@@ -107,6 +107,11 @@ toponymes = "donnees/dictionnaires/toponymes.tsv"
 # traduites rappelées à Gemma, pour qu'il garde le fil (genre du sujet : elle /
 # il, personnes, noms) ; 0 = aucune
 phrases_precedentes = 2
+# mode de traduction de la commande phrase (--mode pour le changer) :
+# "mixte" = phrase bretonne + mot à mot + notes (le meilleur : chrF 59,0 sur les
+# extraits 8 à 14 de Kontañ kaoz, contre 55,7 en "habituel", mot à mot + notes
+# seulement, et 47,2 en "direct", phrase + exemples, sans Apertium)
+mode = "mixte"
 
 
 # Corrections du texte saisi, avant l'analyse (commande phrase)

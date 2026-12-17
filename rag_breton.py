@@ -246,6 +246,9 @@ def developper_abreviation(mot):
     return mot
 
 
+MODES = ("habituel", "mixte", "direct")
+
+
 def cmd_phrase(args, automorf):
     """Analyse une ou plusieurs phrases tapées par l'utilisateur (sans passer
     par le corpus) : analyse Apertium, mot à mot, puis traduction par le LLM."""
@@ -282,12 +285,20 @@ def cmd_phrase(args, automorf):
                for k, t in enumerate(lignes, start=1)]
     if not phrases:
         sys.exit("Aucune phrase à analyser.")
-    if args.mixte and (args.direct or not automorf):
-        sys.exit("--mixte demande Apertium (mot à mot) : incompatible avec le mode direct.")
-    if not automorf and not args.direct:
-        print("(Apertium absent : mode direct, le modèle voit la phrase source "
-              "et des exemples de l'index)", file=sys.stderr)
-        args.direct = True
+    # mode : --mode, sinon --mixte / --direct, sinon [traduction] mode de la configuration
+    mode = args.mode or ("direct" if args.direct else "mixte" if args.mixte else None)
+    if mode is None:
+        try:
+            mode = reglage("traduction.mode")
+        except SystemExit:
+            mode = "habituel"
+    if mode not in MODES:
+        sys.exit(f"Mode de traduction inconnu : {mode} (au choix : {', '.join(MODES)}).")
+    if not automorf and mode != "direct":
+        print(f"(Apertium absent : mode direct au lieu du mode {mode}, le modèle voit "
+              "la phrase source et des exemples de l'index)", file=sys.stderr)
+        mode = "direct"
+    args.direct, args.mixte = mode == "direct", mode == "mixte"
     # mode direct : consignes de la configuration suffixées par _direct
     suffixe = "_direct" if args.direct else ""
     construire = contexte_direct if args.direct else contexte
@@ -490,13 +501,14 @@ def main():
     p.add_argument("--exemples", type=int, default=None, metavar="N",
                    help="exemples traduits par phrase : avec --memoire (défaut 2), "
                         "ou en mode direct (défaut 4)")
-    p.add_argument("--mixte", action="store_true",
-                   help="mode mixte : le modèle voit aussi la phrase source, en plus du "
-                        "mot à mot et des notes, qui gardent le dernier mot")
+    p.add_argument("--mode", choices=MODES, default=None,
+                   help="habituel : mot à mot et notes ; mixte : la phrase source en plus ; "
+                        "direct : la phrase source et des exemples traduits, sans Apertium "
+                        "(défaut : [traduction] mode de la configuration)")
+    p.add_argument("--mixte", action="store_true", help="raccourci de --mode mixte")
     p.add_argument("--direct", action="store_true",
-                   help="mode direct : sans analyse Apertium, le modèle voit la phrase "
-                        "source et des exemples traduits tirés de l'index (mode obligé "
-                        "sans section [apertium] dans la configuration)")
+                   help="raccourci de --mode direct (mode obligé sans section [apertium] "
+                        "dans la configuration)")
     p.add_argument("--voir-contexte", action="store_true")
     p.add_argument("--voir-reflexion", action="store_true")
     p.add_argument("--temperature", type=float, default=reglage("modeles.temperature"))

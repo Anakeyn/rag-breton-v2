@@ -255,7 +255,7 @@ The `phrase` command has two modes:
 - **usual mode**: Apertium analyses the sentence, the script derives a French word-for-word gloss and grammar notes from it, and the model only sees this French;
 - **direct mode** (`--direct`): the model sees the source sentence itself, followed by examples translated by a human, taken from the index by the hybrid search (4 per sentence, `--exemples N` to change). This is the classic translation RAG.
 
-A third, **mixed** mode (`--mixte`) keeps the word-for-word gloss and the notes and adds the source sentence; the prompt (`legende_mixte`) says the gloss and notes win in case of disagreement.
+A third, **mixed** mode keeps the word-for-word gloss and the notes and adds the source sentence; the prompt (`legende_mixte`) says the gloss and notes win in case of disagreement. **It is the default mode** (`[traduction] mode` in `breton.toml`, `--mode` to change it): on extracts 8 to 14 of *Kontañ kaoz* (336 lines never used for tuning), it reaches a chrF of 59.0, against 55.7 for the usual mode and 47.2 for direct mode.
 
 Direct mode is mandatory when the configuration has no `[apertium]` section: this is what allows the system to be used for a language pair without Apertium, provided there is a corpus of aligned sentences. Its prompts are in `breton.toml` (`systeme_direct`, `legende_direct`, `traduire_*_direct`).
 

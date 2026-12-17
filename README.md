@@ -249,7 +249,7 @@ La commande `phrase` a deux modes :
 - **mode habituel** : Apertium analyse la phrase, le script en tire un mot à mot français et des notes de grammaire, et le modèle ne voit que ce français ;
 - **mode direct** (`--direct`) : le modèle voit la phrase source elle-même, suivie d'exemples traduits par un humain, tirés de l'index par la recherche hybride (4 par phrase, `--exemples N` pour changer). C'est le RAG de traduction classique.
 
-Un troisième mode, **mixte** (`--mixte`), garde le mot à mot et les notes et y ajoute la phrase source ; la consigne (`legende_mixte`) dit que le mot à mot et les notes l'emportent en cas de désaccord.
+Un troisième mode, **mixte**, garde le mot à mot et les notes et y ajoute la phrase source ; la consigne (`legende_mixte`) dit que le mot à mot et les notes l'emportent en cas de désaccord. **C'est le mode par défaut** (`[traduction] mode` dans `breton.toml`, `--mode` pour en changer) : sur les extraits 8 à 14 de *Kontañ kaoz* (336 lignes jamais utilisées pour les réglages), il obtient un chrF de 59,0, contre 55,7 pour le mode habituel et 47,2 pour le mode direct.
 
 Le mode direct est obligé quand la configuration n'a pas de section `[apertium]` : c'est ce qui permet d'utiliser le système pour une paire de langues sans Apertium, à condition d'avoir un corpus de phrases alignées. Ses consignes sont dans `breton.toml` (`systeme_direct`, `legende_direct`, `traduire_*_direct`).
 
