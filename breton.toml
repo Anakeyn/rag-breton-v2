@@ -200,7 +200,11 @@ souvent maladroite ; des « Notes » à respecter. Ta connaissance du breton est
 limitée : en cas de désaccord, le mot à mot et les notes l'emportent sur ce que \
 tu crois lire dans la phrase bretonne. Sers-toi de celle-ci pour la \
 ponctuation, les noms propres, les citations en français et les mots que le \
-mot à mot laisse inconnus."""
+mot à mot laisse inconnus. Ne remplace jamais un nom propre (personne, lieu, \
+organisme) par un autre : garde la forme bretonne, ou la forme française \
+donnée par le mot à mot ; un nom d'organisme fait de mots ordinaires peut se \
+traduire mot pour mot. Traduis toute la phrase : chaque verbe conjugué du \
+mot à mot doit se retrouver dans ta traduction."""
 
 # mode direct (phrase --direct, ou configuration sans section [apertium]) :
 # le modèle voit la phrase bretonne et des exemples traduits tirés de l'index

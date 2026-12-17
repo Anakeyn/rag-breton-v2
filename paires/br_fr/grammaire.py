@@ -382,6 +382,32 @@ def proteger_noms_propres(mots, dico, toponymes=None):
             groupes.append(unite(k, j, "al"))
             k = j + 1
             continue
+        # nom composé à traits d'union, coupé par Apertium : Pont-ar-Veuzenn
+        # (Pont · - · ar · - · Veuzenn, sinon « pont le buis ») ; une seule unité,
+        # avec le nom français de KerOfis s'il y est
+        if a_majuscule(forme) and k + 2 < len(mots) and mots[k + 1][0] == "-":
+            j = k
+            while (j + 2 < len(mots) and mots[j + 1][0] == "-"
+                   and (a_majuscule(mots[j + 2][0])
+                        or normaliser(mots[j + 2][0]).lower() in ARTICLES)):
+                j += 2
+            while j > k and not a_majuscule(mots[j][0]):
+                j -= 2
+            # un nom de lieu, pas un titre (Kuzulierez-Meur, Sekretourez-Stad) :
+            # un article au milieu, ou un morceau inconnu d'Apertium ou nom propre
+            morceaux = mots[k:j + 1:2]
+            if j > k and not any(normaliser(f).lower() in ARTICLES or not a
+                                 or premieres_etiquettes(a)[:1] == ["np"] for f, a in morceaux):
+                j = k
+            if j > k:
+                nom = "".join(f for f, _ in mots[k:j + 1])
+                analyse = f"{nom}<np><top><prot>"
+                francais = (toponymes or {}).get(cle_toponyme(nom))
+                dico[analyse] = (f"{nom} (en français : {francais})"
+                                 if francais and cle_toponyme(francais) != cle_toponyme(nom) else nom)
+                groupes.append((nom, [analyse]))
+                k = j + 1
+                continue
         # nom de lieu connu de KerOfis : Beg Leide = Pointe de Leyde, Treboull = Tréboul
         trouve = toponyme_kerofis(mots, k, toponymes)
         if trouve:
@@ -1618,12 +1644,83 @@ def notes_constructions(mots):
              "he defe…) marque la 3e personne du féminin : le sujet est « elle » "
              "(gouezet he deus = elle a su ; kroget he deus = elle a commencé). "
              "Accorder au féminin, ne pas écrire « il ».")
+    ordre = ordre_en_tete(mots)
+    if ordre:
+        note(*ordre)
     if RE_GANT_MA.search(texte):
         note("« gant ma » + verbe : parce que, du fait que.",
              "« gant ma » suivi d'un verbe (gant ma 'z int, gant ma oa) = « parce que, "
              "du fait que, tant » (rouez gant ma 'z int bet disoñjet = rares parce qu'elles "
              "ont été oubliées), pas « avec mon ».")
     return notes
+
+
+# Élément mis en tête avant le verbe conjugué (ordre breton) : complément devant
+# « en deus » (Meur a levr en deus troet = il a traduit plusieurs livres) ou
+# attribut devant bezañ (Sabatuet mik e voe = il fut complètement stupéfait ;
+# Paotr Plogoneg eo Lukian = Lukian est un gars de Plogonnec). Sans cette note,
+# le modèle tournait au passif ou perdait le sujet.
+RE_KAOUT = re.compile(r"^(en|he|o|hon|ho|am|az) (deus|deveus|doa|devoa|devo|defe|dije)$")
+SUJETS_KAOUT = {"en": "il", "he": "elle", "o": "ils / elles", "hon": "nous", "ho": "vous",
+                "am": "je", "az": "tu"}
+CATEGORIES_EN_TETE = {"n", "adj", "num", "det", "np", ""}
+
+
+def ordre_en_tete(mots):
+    """(note courte, note pour le modèle) si la phrase commence par un groupe
+    nominal ou adjectival suivi du verbe conjugué, sinon None."""
+    debut = next((k for k, m in enumerate(mots) if any(c.isalnum() for c in m[0])), None)
+    if debut is None:
+        return None
+    def categorie(m):
+        e = premieres_etiquettes(m[1]) if m[1] else []
+        if m[1] and m[1][0] in ANALYSES_EXPRESSIONS:
+            return "expression"            # evel boaz, bep sizhun… : adverbes
+        if e[:1] == ["cpl"]:
+            return e[1] if len(e) > 1 else ""
+        return e[0] if e else ""
+    if categorie(mots[debut]) not in CATEGORIES_EN_TETE:
+        return None
+    for i in range(debut + 1, min(len(mots), debut + 9)):
+        m = mots[i]
+        e = premieres_etiquettes(m[1]) if m[1] else []
+        forme = normaliser(m[0]).lower()
+        if est_ponctuation(m) and m[0] not in ("-",):
+            return None
+        if e[:1] == ["vpart"]:
+            if forme in ("e", "ez") and i + 1 < len(mots) and mots[i + 1][1] \
+                    and lemme_de(mots[i + 1][1]) == "bezañ":
+                return _note_attribut(mots, debut, i, i + 1)
+            return None
+        if e[:1] == ["vblex"]:
+            tete = re.sub(r" ?- ?", "-", recoller_ponctuation(" ".join(f for f, _ in mots[debut:i])))
+            if RE_KAOUT.match(forme) and lemme_de(m[1]) == "kaout":
+                sujet = SUJETS_KAOUT[forme.split()[0]]
+                return (f"ORDRE : « {tete} » (complément) mis en tête ; sujet : {sujet} (« {m[0]} »).",
+                        f"« {tete} » est placé en tête pour le mettre en relief, mais c'est le "
+                        f"complément du verbe : le sujet est « {sujet} », marqué par « {m[0]} ». "
+                        f"En français : {sujet} + avoir + participe + {tete} (Meur a levr en "
+                        f"deus troet = il a traduit plusieurs livres), pas un passif.")
+            if (lemme_de(m[1]) == "bezañ" and "pp" not in e and "inf" not in e
+                    and forme not in ("'zo", "zo", "’zo")):   # Soñj 'zo gant… = possession
+                return _note_attribut(mots, debut, i, i)
+            return None
+    return None
+
+
+def _note_attribut(mots, debut, fin_tete, verbe):
+    """Note pour un attribut mis en tête devant bezañ (e voe, eo, e oa…)."""
+    apres = mots[verbe + 1] if verbe + 1 < len(mots) else None
+    if apres and apres[1] and "pp" in premieres_etiquettes(apres[1]) \
+            and lemme_de(apres[1]) != "bezañ":
+        return None                        # passif : e vo kinniget = sera présenté
+    tete = re.sub(r" ?- ?", "-", recoller_ponctuation(" ".join(f for f, _ in mots[debut:fin_tete])))
+    etre = mots[verbe][0]
+    return (f"ORDRE : « {tete} » (attribut) mis en tête, puis « {etre} ».",
+            f"« {tete} » est l'attribut, placé en tête pour le mettre en relief ; le sujet "
+            f"suit le verbe « {etre} » ou se déduit du contexte. En français : sujet + être "
+            f"+ attribut (Sabatuet mik e voe = il fut complètement stupéfait ; Paotr "
+            f"Plogoneg eo Lukian = Lukian est un gars de Plogonnec).")
 
 
 # « he » + auxiliaire « avoir » (3e personne du féminin) : he deus, he doa…
