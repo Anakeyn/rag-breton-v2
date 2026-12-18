@@ -6,7 +6,8 @@ textes, une phrase par ligne. Sans LLM, quelques secondes.
 
 Pour chaque fichier : part des mots inconnus, et ce qu'il en reste une fois
 retirés les noms propres probables (majuscule hors début de phrase), les
-mots couverts par complements.tsv et ceux que la démutation retrouve ; puis
+mots couverts par complements.tsv et ceux que la démutation ou l'orthographe
+unifiée retrouve ; puis
 les inconnus restants les plus fréquents, avec un exemple.
 
 Ne pas remplir complements.tsv à partir d'un jeu de TEST (ARBRES, extraits 8
@@ -56,7 +57,7 @@ def diagnostic(chemin, automorf, complements, variantes, top):
             elif bas in complements:
                 categories["couvert par complements.tsv"] += 1
             elif bas in retrouves:
-                categories["retrouvé par démutation"] += 1
+                categories["rétabli (mutation, orthographe)"] += 1
             else:
                 categories["reste inconnu"] += 1
                 compte[bas] += 1
@@ -67,7 +68,7 @@ def diagnostic(chemin, automorf, complements, variantes, top):
     print(f"{len(phrases)} phrases, {total} mots, {nb} inconnus d'Apertium "
           f"({100 * nb / max(total, 1):.1f} %)")
     for cat in ("nom propre probable", "couvert par complements.tsv",
-                "retrouvé par démutation", "reste inconnu"):
+                "rétabli (mutation, orthographe)", "reste inconnu"):
         n = categories[cat]
         print(f"  {cat:<30} {n:>5}  ({100 * n / max(total, 1):.1f} % des mots)")
     print(f"  {len(compte)} formes différentes restent inconnues ; les plus fréquentes :")

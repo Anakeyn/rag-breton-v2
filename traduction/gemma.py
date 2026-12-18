@@ -91,7 +91,7 @@ def contexte(phrases, indices, args, automorf, debut=1):
             if complete:
                 for g, r, d in zip(lignes_gloses, remplacements, demutes):
                     if d:
-                        g["lignes"] = (f"DÉMUTATIONS (mots inconnus d'Apertium) : {', '.join(d)}\n"
+                        g["lignes"] = (f"FORMES RÉTABLIES (mots inconnus d'Apertium) : {', '.join(d)}\n"
                                        + g["lignes"])
                     if r:
                         g["lignes"] = f"VARIANTES (variantes.tsv) : {', '.join(r)}\n" + g["lignes"]

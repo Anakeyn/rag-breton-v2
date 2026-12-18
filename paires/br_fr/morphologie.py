@@ -52,6 +52,55 @@ FORMES_KAOUT = {"doa": "pii", "devoa": "pii", "deus": "pri", "devo": "fti",
                 "defe": "cni", "dije": "cni", "divije": "cni", "doe": "past"}
 
 
+# Orthographes anciennes ou dialectales (avant l'orthographe unifiée) : pour un
+# mot inconnu d'Apertium, formes candidates ; seule une forme connue d'Apertium
+# (ou de complements.tsv) est retenue, donc un mot connu n'est jamais touché.
+#   eun -> un, oll -> holl, mohigou -> mohigoù -> moc'higoù, beza -> bezañ,
+#   dond -> dont, raog -> raok, anezi -> anezhi, dezan -> dezhañ, é -> e
+MOTS_ANCIENS = {"eun": "un", "eur": "ur", "eul": "ul", "oll": "holl", "ez": "e"}
+ACCENTS = str.maketrans({"é": "e", "è": "e", "à": "a", "ò": "o", "ì": "i", "ë": "e"})
+SOURDES = {"d": "t", "g": "k", "b": "p"}
+
+
+def _une_transformation(mot):
+    """Formes obtenues par UNE correspondance orthographique."""
+    formes = []
+    if mot in MOTS_ANCIENS:
+        formes.append(MOTS_ANCIENS[mot])
+    sans_accent = mot.translate(ACCENTS)
+    if sans_accent != mot:
+        formes.append(sans_accent)
+    if mot.endswith("ou"):
+        formes.append(mot[:-2] + "où")                    # pluriel : mohigou -> mohigoù
+    if mot.endswith("an"):
+        formes.append(mot[:-2] + "añ")                    # dezan -> dezañ
+    if mot.endswith("a") and len(mot) > 3:
+        formes.append(mot + "ñ")                          # infinitif : beza -> bezañ
+    if mot.endswith("i") and len(mot) > 3:
+        formes.append(mot + "ñ")                          # infinitif : barraoui -> barraouiñ
+    if mot[-1:] in SOURDES and len(mot) > 2:
+        formes.append(mot[:-1] + SOURDES[mot[-1]])        # dond -> dont, raog -> raok
+    for i, c in enumerate(mot):
+        if c == "z" and mot[i + 1:i + 2] != "h":
+            formes.append(mot[:i] + "zh" + mot[i + 1:])   # anezi -> anezhi
+        if c == "h" and (i == 0 or mot[i - 1] not in "cz'"):
+            formes.append(mot[:i] + "c'h" + mot[i + 1:])  # kenderhel -> kenderc'hel, helle -> c'helle
+    return formes
+
+
+def variantes_orthographiques(mot):
+    """Formes candidates en orthographe unifiée, d'une ou deux correspondances,
+    les plus simples d'abord, puis leurs formes démutées."""
+    une = _une_transformation(mot)
+    deux = [f2 for f1 in une for f2 in _une_transformation(f1)]
+    vues, formes = {mot}, []
+    for f in une + deux:
+        if f not in vues:
+            vues.add(f)
+            formes.append(f)
+    return formes + [o for f in formes for o in formes_d_origine(f) if o not in vues]
+
+
 def demuter_inconnus(textes, automorf, connus=frozenset()):
     """Remplace dans les textes les mots inconnus d'Apertium par leur forme
     démutée, si celle-ci est connue d'Apertium ou figure dans « connus »
@@ -59,7 +108,9 @@ def demuter_inconnus(textes, automorf, connus=frozenset()):
     Un mot n'est démuté que s'il est inconnu dans sa phrase : « doa » de
     « he doa » (elle avait) n'est pas changé en « toa » (tu avais).
     À appliquer après variantes.tsv et avant Apertium.
-    Renvoie (textes modifiés, {forme mutée: forme d'origine})."""
+    Faute de forme démutée, essaie l'orthographe unifiée d'une graphie
+    ancienne ou dialectale (variantes_orthographiques : eun -> un, beza -> bezañ).
+    Renvoie (textes modifiés, {forme inconnue: forme rétablie})."""
     if not automorf or not shutil.which("lt-proc"):
         return list(textes), {}
     textes = [normaliser(t) for t in textes]
@@ -68,7 +119,9 @@ def demuter_inconnus(textes, automorf, connus=frozenset()):
     # formes de kaout (avoir) après en / he / o : jamais démutées (doa n'est pas
     # « toa » muté) ; paires.br_fr.grammaire.recoller_kaout les rattache au pronom
     inconnus = (mots_inconnus(mots, automorf) & set().union(*en_contexte)) - set(FORMES_KAOUT)
-    candidats = {m: formes_d_origine(m) for m in inconnus}
+    candidats = {m: formes_d_origine(m) + [v for v in variantes_orthographiques(m)
+                                          if v not in formes_d_origine(m)]
+                 for m in inconnus}
     a_tester = {c for cs in candidats.values() for c in cs if c not in connus}
     refuses = mots_inconnus(a_tester, automorf)
     remplacements = {}
