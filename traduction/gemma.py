@@ -153,20 +153,23 @@ MOTS_MAX_EXEMPLE = 30       # exemples trop longs écartés (contexte plus court
 _INDEX_DIRECT = {}
 
 
-def exemples_direct(texte, args, automorf):
+def exemples_direct(texte, args, automorf, exclure=None):
     """Paires source–cible de l'index les plus proches de texte (recherche
-    hybride : BM25 et, s'il y a des vecteurs, bge-m3)."""
+    hybride : BM25 et, s'il y a des vecteurs, bge-m3). exclure : phrase à ne
+    jamais prendre comme exemple (la phrase à traduire elle-même)."""
     if args.index not in _INDEX_DIRECT:
         _INDEX_DIRECT[args.index] = charger_phrases(args.index)
     index = _INDEX_DIRECT[args.index]
     k = args.exemples if args.exemples is not None else EXEMPLES_DIRECT
     if k <= 0:
         return []
-    choisis, vus = [], set()
+    choisis = []
+    vus = {normaliser(exclure).strip().lower()} if exclure else set()
     for i in recherche_hybride(index, texte, CANDIDATS_DIRECT, args, automorf):
         p = index[i]
-        if p.get("fr") and len(p["br"].split()) <= MOTS_MAX_EXEMPLE and p["br"] not in vus:
-            vus.add(p["br"])
+        cle = normaliser(p["br"]).strip().lower()
+        if p.get("fr") and len(p["br"].split()) <= MOTS_MAX_EXEMPLE and cle not in vus:
+            vus.add(cle)
             choisis.append(p)
             if len(choisis) == k:
                 break
@@ -215,8 +218,15 @@ def aides_memoire(textes, analyses, args, automorf, breton=False):
     # par mégarde : la mesure serait faussée)
     def meme(e, texte):
         return normaliser(e["br"]).strip().lower() == normaliser(texte).strip().lower()
+    if breton:
+        # mode mixte : exemples proches pris par la recherche hybride (BM25 et
+        # bge-m3), comme en mode direct ; le filtre de Jaccard de la mémoire
+        # n'en trouvait que pour quelques phrases (4 sur 98 dans Kontañ kaoz 6–7)
+        trouves = [(exemples_direct(t, args, automorf, exclure=t), inconnus)
+                   for t, (_, inconnus) in zip(textes, trouves)]
     trouves = [([e for e in proches if not meme(e, t)],
-                {m: e for m, e in inconnus.items() if not meme(e, t)})
+                {m: e for m, e in inconnus.items()
+                 if not meme(e, t) and e["br"] not in {p["br"] for p in proches}})
                for t, (proches, inconnus) in zip(textes, trouves)]
     mam = {}
     if not breton:

@@ -8,7 +8,8 @@ bretonne) servent d'exemples à Gemma pendant la traduction d'une leçon.
 Gemma ne voit toujours aucun breton : chaque exemple lui est donné sous la forme
 « mot à mot français → traduction humaine ». Deux usages :
 - exemples proches : les phrases traduites qui partagent le plus de mots
-  (lemmes) avec la phrase à traduire, pour le vocabulaire et les tournures ;
+  (lemmes) avec la phrase à traduire, pour le vocabulaire et les tournures
+  (en mode mixte : recherche hybride, voir gemma.aides_memoire) ;
 - mots inconnus d'Apertium : une phrase traduite qui contient le mot, pour
   que Gemma en devine le sens d'après la traduction humaine.
 """

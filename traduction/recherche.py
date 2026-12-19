@@ -135,7 +135,9 @@ def recherche_hybride(phrases, requete, n, args, automorf):
         return lexical[:n]
     npy, _ = chemins_vecteurs(args.index)
     if not os.path.exists(npy):                 # index construit avec --sans-embeddings
-        print("(pas de vecteurs : recherche par les mots seulement)", file=sys.stderr)
+        if not getattr(args, "_sans_vecteurs_annonce", False):     # une fois par commande
+            args._sans_vecteurs_annonce = True
+            print("(pas de vecteurs : recherche par les mots seulement)", file=sys.stderr)
         return lexical[:n]
     semantique = recherche_semantique(phrases, requete, n * 3, args)
     return fusion_rrf([lexical, semantique], n)
