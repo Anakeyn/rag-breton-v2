@@ -13,3 +13,4 @@ venv*/
 .venv/
 # Journaux des serveurs llama-server (demarrer_serveurs.py)
 journaux/
+donnees/wiktionnaire/

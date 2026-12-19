@@ -311,3 +311,11 @@ Apertium et apertium-br-fr (GPL 2), llama.cpp (MIT), Gemma 4 (Apache 2.0) et bge
 - Organisation [Bretagne](https://huggingface.co/Bretagne) sur Hugging Face, collection « BR - Traduction (propre) » ; Wikimedia [Content Translation](https://www.mediawiki.org/wiki/Content_translation) ; GATITOS : A. Jones et al. (2023), *Bilex Rx: Lexical Data Augmentation for Massively Multilingual Machine Translation*, arXiv:2303.15265.
 - [Apertium](https://www.apertium.org) et [apertium-br-fr](https://github.com/apertium/apertium-br-fr).
 - Yann-Bêr Rivalin et Mélanie Jouitteau (2026), *Kontan-kaoz* [jeu de données], Zenodo. [doi.org/10.5281/zenodo.18220727](https://doi.org/10.5281/zenodo.18220727)
+
+### Données issues du Wiktionnaire
+
+Une partie de `variantes.tsv` et de `complements.tsv` provient du Wiktionnaire
+en français (extraction Wiktextract, kaikki.org), sous licence CC BY-SA 4.0.
+Ces lignes portent la mention « Wiktionnaire (CC BY-SA) » dans leur dernière colonne.
+L'outil `outils/wiktionnaire_variantes.py` permet de refaire l'extraction ;
+le fichier JSONL source (`donnees/wiktionnaire/`) n'est pas versionné.
