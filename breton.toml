@@ -162,6 +162,13 @@ elles aussi en mot à mot, avec leur traduction faite par un humain. Ils \
 servent seulement à comprendre le vocabulaire et les tournures : ne les \
 traduis pas et n'en recopie pas le contenu."""
 
+# même chose en mode mixte (exemples donnés en breton ; commence par une espace)
+legende_memoire_mixte = """ Certains documents sont suivis d'« Exemples » : \
+d'autres phrases bretonnes, avec leur traduction faite par un humain, tirées \
+d'un corpus. Sers-t'en pour le vocabulaire et les tournures, en particulier \
+pour un mot que le mot à mot laisse inconnu : ne les traduis pas et n'en \
+recopie pas le contenu dans ta traduction."""
+
 # question par défaut de la commande demande
 question_defaut = "Traduis ces phrases."
 

@@ -13,7 +13,7 @@ import time
 
 import requests
 
-from commun.apertium import RE_MOT, gloses, traduction_apertium, trouver_autobil
+from commun.apertium import RE_MOT, gloses, normaliser, traduction_apertium, trouver_autobil
 from commun.config import charger_phrases, consigne, duree, reglage
 from commun.paire import paire
 from commun.textes import appliquer_variantes, charger_complements, charger_variantes
@@ -105,14 +105,16 @@ def contexte(phrases, indices, args, automorf, debut=1):
         for k, t in zip(a_traduire, traduction_apertium([textes[k] for k in a_traduire])):
             traductions[k] = t
     memoire = None
+    mixte = getattr(args, "mixte", False)
     if complete and getattr(args, "memoire", False):
-        memoire = aides_memoire(textes, lignes_gloses, args, automorf)
+        # mode mixte : exemples montrés en breton (le modèle voit déjà la phrase source)
+        memoire = aides_memoire(sources if mixte else textes, lignes_gloses, args, automorf,
+                                breton=mixte)
     blocs = []
     if complete:
         # --explique : le LLM ne voit AUCUN breton, seulement du français
         # (ses fausses « connaissances » du breton l'emportaient sur l'analyse).
         # --mixte : il voit aussi la phrase bretonne, le mot à mot gardant le dernier mot.
-        mixte = getattr(args, "mixte", False)
         for r, (i, g, t, s) in enumerate(zip(indices, lignes_gloses, traductions, sources), start=debut):
             bloc = (f"[{r}] Breton : {s}\n    Mot à mot : {g['mot_a_mot']}" if mixte
                     else f"[{r}] Mot à mot : {g['mot_a_mot']}")
@@ -126,7 +128,8 @@ def contexte(phrases, indices, args, automorf, debut=1):
                 bloc += memoire[r - debut]
             blocs.append(bloc)
         legende = (consigne("legende_mixte" if mixte else "legende_mot_a_mot")
-                   + (consigne("legende_memoire") if memoire else ""))
+                   + (consigne("legende_memoire_mixte" if mixte else "legende_memoire")
+                      if memoire else ""))
         return legende + "\n" + "\n".join(blocs), lignes_gloses
     for r, (i, g, t) in enumerate(zip(indices, lignes_gloses, traductions), start=debut):
         bloc = f"[{r}] {phrases[i]['br']}"
@@ -198,34 +201,46 @@ def contexte_direct(phrases, indices, args, automorf, debut=1):
     return consigne("legende_direct") + "\n" + "\n".join(blocs), analyses
 
 
-def aides_memoire(textes, analyses, args, automorf):
+def aides_memoire(textes, analyses, args, automorf, breton=False):
     """Texte ajouté à chaque document : exemples traduits par un humain, sous
-    forme de mot à mot (Gemma ne voit pas de breton). Ajoute aussi des lignes
-    « MÉMOIRE » à l'analyse affichée pour l'utilisateur."""
+    forme de mot à mot (mode habituel : Gemma ne voit pas de breton) ou en
+    breton (breton=True, mode mixte). Ajoute aussi des lignes « MÉMOIRE » à
+    l'analyse affichée pour l'utilisateur."""
     trouves = chercher(textes, [a["mot_a_mot"] for a in analyses], args, automorf)
     if trouves is None:
         print("(--memoire : aucune phrase traduite dans l'index ; indexe par exemple "
               "ofis_br_fr.tsv avec rag_breton_preparation.py)", file=sys.stderr)
         return None
-    # mot à mot des exemples, en une seule analyse
-    exemples = [e for proches, inconnus in trouves for e in proches + list(inconnus.values())]
+    # jamais la phrase à traduire elle-même comme exemple (corpus de test indexé
+    # par mégarde : la mesure serait faussée)
+    def meme(e, texte):
+        return normaliser(e["br"]).strip().lower() == normaliser(texte).strip().lower()
+    trouves = [([e for e in proches if not meme(e, t)],
+                {m: e for m, e in inconnus.items() if not meme(e, t)})
+               for t, (proches, inconnus) in zip(textes, trouves)]
     mam = {}
-    if exemples:
-        textes_ex = list(dict.fromkeys(e["br"] for e in exemples))
-        res = paire().analyse_complete(textes_ex, automorf, trouver_autobil(automorf),
-                               charger_complements(getattr(args, "complements", None)),
-                               paire().charger_toponymes(getattr(args, "toponymes", None), getattr(args, "commune", None)))
-        mam = {t: a["mot_a_mot"] for t, a in zip(textes_ex, res)}
+    if not breton:
+        # mot à mot des exemples, en une seule analyse
+        exemples = [e for proches, inconnus in trouves for e in proches + list(inconnus.values())]
+        if exemples:
+            textes_ex = list(dict.fromkeys(e["br"] for e in exemples))
+            res = paire().analyse_complete(textes_ex, automorf, trouver_autobil(automorf),
+                                   charger_complements(getattr(args, "complements", None)),
+                                   paire().charger_toponymes(getattr(args, "toponymes", None), getattr(args, "commune", None)))
+            mam = {t: a["mot_a_mot"] for t, a in zip(textes_ex, res)}
+
+    def forme(e):
+        return f"Breton : {e['br']}" if breton else f"Mot à mot : {mam[e['br']]}"
     ajouts = []
     for a, (proches, inconnus) in zip(analyses, trouves):
         texte, affichage = "", []
         if proches:
             texte += "\n    Exemples (ne pas traduire) :"
             for e in proches:
-                texte += f"\n      - Mot à mot : {mam[e['br']]}\n        Traduction humaine : {e['fr']}"
+                texte += f"\n      - {forme(e)}\n        Traduction humaine : {e['fr']}"
                 affichage.append(f"MÉMOIRE : {e['br']}  →  {e['fr']}")
         for mot, e in inconnus.items():
-            texte += (f"\n    Exemple pour «{mot}» (ne pas traduire) : Mot à mot : {mam[e['br']]}"
+            texte += (f"\n    Exemple pour «{mot}» (ne pas traduire) : {forme(e)}"
                       f"\n        Traduction humaine : {e['fr']}")
             affichage.append(f"MÉMOIRE «{mot}» : {e['br']}  →  {e['fr']}")
         if affichage:

@@ -496,7 +496,8 @@ def main():
                         "porté par plusieurs lieux, la forme française de cette commune")
     p.add_argument("--memoire", action="store_true",
                    help="donner au LLM des phrases du corpus traduites par un humain "
-                        "(paires de l'Office public) : phrases proches et mots inconnus ; "
+                        "(paires de l'Office public) : phrases proches et mots inconnus, en breton "
+                        "en mode mixte, en mot à mot en mode habituel ; "
                         "contexte plus long, donc traduction plus lente")
     p.add_argument("--exemples", type=int, default=None, metavar="N",
                    help="exemples traduits par phrase : avec --memoire (défaut 2), "
