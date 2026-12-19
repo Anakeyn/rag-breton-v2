@@ -484,6 +484,8 @@ def main():
     p.add_argument("--par-lots", type=int, default=0, metavar="N",
                    help="requêtes de N phrases (ex. 5) : compromis entre fiabilité et "
                         "vitesse pour un long texte")
+    p.add_argument("--mesurer-contexte", action="store_true",
+                   help="affiche la répartition du contexte envoyé au modèle")
     p.add_argument("--complements", default=chemin_reglage("chemins.complements"))
     p.add_argument("--variantes", default=chemin_reglage("chemins.variantes"),
                    help="graphies dialectales -> breton unifié, appliquées avant Apertium "

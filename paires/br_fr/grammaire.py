@@ -210,6 +210,20 @@ def personne_nombre(etiquettes):
             next((t for t in etiquettes if t in ("sg", "pl")), ""))
 
 
+def pronom_sujet(etiquettes):
+    """Pronom sujet français d'après la personne, le nombre et le genre :
+    3e personne du singulier → « elle » si féminin marqué (he deus, hi),
+    « il » si masculin marqué (en deus, eñ), sinon « il/elle » : un verbe
+    breton conjugué ne marque pas le genre (labourat a ra, oa, voe)."""
+    personne, nombre = personne_nombre(etiquettes)
+    if (personne, nombre) == ("p3", "sg"):
+        if "f" in etiquettes:
+            return "elle"
+        if "m" in etiquettes:
+            return "il"
+        return "il"
+    return PRONOMS.get((personne, nombre), "")
+
 def precedent(mots, k):
     """Indice du mot qui précède k, en sautant les particules verbales (a, e) ;
     None en début de phrase ou après une ponctuation."""
@@ -617,8 +631,14 @@ def ordre_et_passif(mots, dico):
                       "ou par le passif.")
                 if agent:
                     fr = (f"« être + {sens} [participe passé] » est un passif ; le "
-                          f"complément introduit par « par » fait l'action : en "
-                          f"français, en faire le sujet de « {sens} » à l'actif.")
+                          f"complément introduit par « par » fait l'action, et ce qui "
+                          f"la subit est souvent placé à la fin de la phrase, après "
+                          f"« par … » (là-bas · être · accueillir [participe passé] · "
+                          f"par · une éducatrice , · femme [pluriel] = des femmes y "
+                          f"sont accueillies par une éducatrice). En français : garder "
+                          f"le passif, ou faire du complément de « par » le sujet de "
+                          f"« {sens} » à l'actif, en gardant ce qui subit l'action "
+                          f"comme complément.")
                 resultat.append({
                     "br": f"PASSIF « {forme} {mots[k + 1][0]} » : bezañ + participe "
                           f"passé ({sens}) ; en français, souvent « on » + actif"
@@ -635,7 +655,7 @@ def sujet_avant_zo(mots, k):
     while j >= 0:
         e = premieres_etiquettes(mots[j][1]) if mots[j][1] else []
         if e[:1] == ["prn"] and "subj" in e:
-            return PRONOMS.get(personne_nombre(e), "")
+            return pronom_sujet(e)
         if e[:1] in (["cm"], ["np"]):       # virgule, nom propre en apposition
             j -= 1
             continue
@@ -667,7 +687,7 @@ def appositions(mots):
     for k, (forme, _) in enumerate(mots):
         tonique = pronom_en_apposition(mots, k)
         if tonique:
-            sujet = PRONOMS.get(personne_nombre(premieres_etiquettes(mots[k][1])), "")
+            sujet = pronom_sujet(premieres_etiquettes(mots[k][1]))
             nom = mots[k + 2][0]
             resultat.append({
                 "br": f"APPOSITION « {forme}, {nom} » : même personne, sujet du verbe ; "
@@ -714,11 +734,7 @@ def traits_verbe(etiquettes):
     """« passé simple, il/elle », « infinitif », « participe passé »…"""
     temps = next((ETIQUETTES_FR[t] for t in etiquettes if t in TEMPS), "")
     autres = [ETIQUETTES_FR[t] for t in etiquettes if t in ("inf", "pp", "imp", "ger")]
-    personne = next((t for t in etiquettes if t in ("p1", "p2", "p3")), "")
-    nombre = next((t for t in etiquettes if t in ("sg", "pl")), "")
-    sujet = PRONOMS.get((personne, nombre), "")
-    if (personne, nombre) == ("p3", "sg") and "f" in etiquettes:
-        sujet = "elle"                # he deus, he doa : auxiliaire au féminin
+    sujet = pronom_sujet(etiquettes)  # he deus = elle, en deus = il, oa = il/elle
     if "impers" in etiquettes:
         sujet = "on"
     return ", ".join(x for x in [temps] + autres + [sujet] if x)
@@ -863,10 +879,18 @@ def mot_a_mot(mots, dico, ignorer, auxiliaires, a_conjuguer, derives=None):
                 j = precedent(mots, k)
                 sujet = premieres_etiquettes(mots[j][1]) if j is not None and mots[j][1] else []
                 if normaliser(forme).lower() == "zo":
-                    # zo : même forme pour toutes les personnes ; le sujet est ce qui
-                    # précède : Me zo = je suis ; Me, Pêr zo = moi, Pêr, je suis
+                    # zo : même forme pour toutes les personnes ; ...
                     pronom = sujet_avant_zo(mots, k)
                     traits = "présent" + (f", {pronom}" if pronom else "")
+                elif (lemme_de(analyses) == "bezañ" and k + 1 < len(mots)
+                      and mots[k + 1][1]
+                      and "pp" in premieres_etiquettes(mots[k + 1][1])
+                      and lemme_de(mots[k + 1][1]) not in VERBES_AUX_BEZAN | {"bezañ"}
+                      and not any(t in ep for t in ("p1", "p2", "pl"))):
+                    # passif (e vez degemeret … maouezed) : le sujet vient souvent
+                    # après, et le verbe breton reste au singulier même s'il est
+                    # pluriel ; pas de personne, pour ne pas induire « il/elle »
+                    traits = traits_verbe([t for t in ep if t not in ("p3", "sg")])
                 elif (k > 0 and apres_particule_a(mots, k)
                       and not any(t in ep for t in ("p1", "p2", "pl"))):
                     # Ar verourien a voe, 3 a voe dilennet : après la particule a, le
@@ -875,12 +899,12 @@ def mot_a_mot(mots, dico, ignorer, auxiliaires, a_conjuguer, derives=None):
                     # que construisons-NOUS) garde sa personne : elle est le sujet
                     traits = traits_verbe([t for t in ep if t not in ("p1", "p2", "p3", "sg", "pl")])
                 elif (normaliser(forme).lower() == "eo" and sujet[:1] == ["prn"]
-                      and PRONOMS.get(personne_nombre(sujet))):
+                      and pronom_sujet(sujet)):
                     # c'hwi eo = vous êtes ; ni eo = nous sommes
-                    traits = "présent, " + PRONOMS[personne_nombre(sujet)]
+                    traits = "présent, " + pronom_sujet(sujet)
                 elif normaliser(forme).lower() == "eo" and not any(
                         premieres_etiquettes(a)[:1] == ["prn"] for _, a in mots[:k] if a):
-                    traits = "présent, il / c'est"  # Spontus eo = C'est effrayant
+                    traits = "présent, il / c'est" # Spontus eo = C'est effrayant
                 if traits:
                     texte += f" [{traits}]"
             elif ep and ep[0] in ("n", "adj") and "pl" in ep:
