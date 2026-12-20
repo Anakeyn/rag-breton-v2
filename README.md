@@ -2,7 +2,7 @@
 
 *[English version](README-en.md)*
 
-> **Version en développement.** La version stable, décrite dans l'article du blog d'Anakeyn, est [Anakeyn/rag-breton](https://github.com/Anakeyn/rag-breton). La V2 remplace LM Studio par llama.cpp et réunit les réglages dans `breton.toml`.
+> **Version en développement.** La version stable, décrite dans l'article du blog d'Anakeyn, est [Anakeyn/rag-breton](https://github.com/Anakeyn/rag-breton). La V2 remplace LM Studio par llama.cpp, réunit les réglages dans `breton.toml` et utilise par défaut le modèle Qwen3.6-35B-A3B à la place de Gemma 4 (voir « Choix du modèle »).
 
 Rag-breton est un traducteur **breton → français** qui tourne entièrement en local, sans envoyer de texte sur Internet. Il a été testé sur un ordinateur portable de 2017 doté de 32 Go de mémoire.
 
@@ -11,7 +11,7 @@ Pour chaque phrase à traduire, il fonctionne en trois étapes :
 
 1. **[Apertium](https://www.apertium.org)**, un traducteur libre à base de règles, analyse le breton : il ramène chaque mot à son lemme en défaisant les mutations (*vorlu* → *morlu*), donne sa catégorie, son temps et sa personne, puis établit un mot à mot français. Il fournit aussi sa propre traduction, obtenue par ses règles.
 2. Avec l'option `--memoire`, le système cherche dans une **mémoire de traduction** (des phrases bretonnes déjà traduites par des humains) celles qui ressemblent le plus à la phrase à traduire : classement BM25 sur les lemmes d'Apertium, puis filtre par l'indice de Jaccard. Au plus deux exemples sont retenus, ainsi qu'une phrase traduite pour chaque mot inconnu d'Apertium. La phrase à traduire elle-même n'est jamais reprise comme exemple.
-3. **Gemma 4 26B A4B**, un modèle de langue à poids ouverts servi en local par [llama.cpp](https://github.com/ggml-org/llama.cpp) (logiciel libre, licence MIT), reçoit le mot à mot, la traduction d'Apertium et ces exemples, et rédige une phrase en bon français. En mode mixte (le mode par défaut), il voit aussi la phrase bretonne et les exemples en breton ; en mode habituel, il ne voit aucun breton, et les exemples lui sont donnés en mot à mot.
+3. **Qwen3.6-35B-A3B**, un modèle de langue à poids ouverts servi en local par [llama.cpp](https://github.com/ggml-org/llama.cpp) (logiciel libre, licence MIT), reçoit le mot à mot, la traduction d'Apertium et ces exemples, et rédige une phrase en bon français. En mode mixte (le mode par défaut), il voit aussi la phrase bretonne et les exemples en breton ; en mode habituel, il ne voit aucun breton, et les exemples lui sont donnés en mot à mot.
 
 Pour chercher dans le corpus (environ 400 000 phrases bretonnes) ou expliquer un mot, le système fait une **recherche hybride** : par les mots (BM25 sur les lemmes d'Apertium) et par le sens (similarité cosinus entre vecteurs [bge-m3](https://huggingface.co/BAAI/bge-m3)), fusionnées par *Reciprocal Rank Fusion*.
 
@@ -25,19 +25,20 @@ Le fonctionnement est expliqué en détail dans l'article [Traduire le breton en
 | Python | 3.14 | |
 | Apertium et apertium-br-fr | 3.9.12 et 0.5.1 (paquets Ubuntu) | analyse du breton, mot à mot |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`), compilé avec Vulkan | | serveur local des modèles |
-| Gemma 4 26B A4B QAT, fichier GGUF | | rédaction en français |
+| Qwen3.6-35B-A3B (UD-IQ4_XS), fichier GGUF | | rédaction en français |
+| ou Gemma 4 26B A4B QAT, fichier GGUF | | idem, ancien modèle par défaut |
 | bge-m3, fichier GGUF | | recherche par le sens |
 
 ## Matériel nécessaire
 
 | Usage | Mémoire vive | Carte graphique |
 |---|---|---|
-| Traduire (Gemma 4 26B A4B) | 32 Go conseillés : le modèle occupe à lui seul environ 16 Go | facultative ; avec 4 Go, la partie commune de Gemma y tourne et ses experts sur le processeur : une traduction de deux phrases courtes passe de 47 s à 8 s |
+| Traduire (Qwen3.6-35B-A3B) | 32 Go conseillés : le modèle occupe à lui seul environ 18 Go (16 Go pour Gemma 4 26B A4B) | facultative ; avec 4 Go, la partie commune du modèle y tourne et ses experts sur le processeur (option `--cpu-moe`) : avec Gemma, une traduction de deux phrases courtes passait ainsi de 47 s à 8 s |
 | Construire l'index (bge-m3) | 8 Go suffisent | facultative, mais beaucoup plus rapide : une carte NVIDIA de 4 Go (GTX 1050 Ti) suffit |
 
 Configuration testée : portable Acer Aspire 7 (2017), Intel Core i5 à 4 cœurs, 32 Go de mémoire, GeForce GTX 1050 Ti 4 Go, Ubuntu 26.04 LTS.
 
-**Mémoire de la carte.** Sur une carte de 4 Go, Gemma (environ 3,4 Go) et bge-m3 (environ 0,4 Go) tiennent ensemble pour traduire et chercher, mais de justesse. Avant de construire l'index, arrêtez Gemma : `python3 demarrer_serveurs.py --arreter --seulement chat`.
+**Mémoire de la carte.** Sur une carte de 4 Go, la partie commune du modèle de chat et bge-m3 (environ 0,4 Go) tiennent ensemble pour traduire et chercher, mais de justesse. Avant de construire l'index, arrêtez le modèle de chat : `python3 demarrer_serveurs.py --arreter --seulement chat`.
 
 **Durée de l'indexation.** bge-m3 calcule environ 36 phrases par seconde sur la carte graphique, contre 3 à 7 sur le processeur. Pour les quelque 400 000 phrases du corpus, il faut donc environ 3 heures sur la carte, et 16 à 37 heures sur le processeur. Sans carte graphique, l'option `--sans-embeddings` construit en quelques minutes un index de recherche par les mots seuls.
 
@@ -75,18 +76,28 @@ cmake --build build --config Release -j 4 --target llama-server
 ~/llama.cpp/build/bin/llama-server --version
 ```
 
-Il faut ensuite les deux modèles au format GGUF, à télécharger sur [Hugging Face](https://huggingface.co) : Gemma 4 26B A4B (version QAT de préférence) et bge-m3. Si LM Studio les a déjà téléchargés, ses fichiers conviennent : `find ~/.lmstudio/models -name '*.gguf'` les retrouve. Indiquez leurs chemins dans la section `[llama_cpp]` de `breton.toml` (`fichier_chat`, `fichier_embedding`).
+Il faut ensuite les deux modèles au format GGUF, à télécharger sur [Hugging Face](https://huggingface.co) : le modèle de chat et bge-m3. Pour le modèle de chat, Qwen3.6-35B-A3B en version UD-IQ4_XS (17,7 Go, licence Apache 2.0) :
+
+```bash
+wget -c -P ~/modeles https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf
+```
+
+`wget -c` reprend un téléchargement interrompu : en cas de coupure, relancez la même commande (`hf download` supporte mal les connexions instables). Les versions Q4_K_M (22 Go et plus) laissent trop peu de mémoire avec 32 Go.
+
+Si LM Studio a déjà téléchargé des modèles, ses fichiers conviennent : `find ~/.lmstudio/models -name '*.gguf'` les retrouve. Indiquez leurs chemins dans la section `[llama_cpp]` de `breton.toml` (`fichier_chat`, `fichier_embedding`).
+
+**Gemma 4 26B A4B** (version QAT, `gemma-4-26B-A4B-it-QAT-Q4_0.gguf` de lmstudio-community) reste utilisable : la configuration `breton-gemma.toml` le désigne. Donnez-la aux deux commandes, `demarrer_serveurs.py --config breton-gemma.toml` et `rag_breton.py --config breton-gemma.toml`. C'est le serveur lancé qui fixe le modèle utilisé : les deux configurations partagent le port 8080.
 
 Puis, depuis le dossier du projet :
 
 ```bash
-python3 demarrer_serveurs.py                     # Gemma (port 8080) et bge-m3 (port 8081)
-python3 demarrer_serveurs.py --seulement chat    # Gemma seul, pour traduire
+python3 demarrer_serveurs.py                     # modèle de chat (port 8080) et bge-m3 (port 8081)
+python3 demarrer_serveurs.py --seulement chat    # modèle de chat seul, pour traduire
 python3 demarrer_serveurs.py --etat              # lesquels répondent ?
 python3 demarrer_serveurs.py --arreter
 ```
 
-Pour traduire (commande `phrase`), Gemma suffit. Pour chercher (`cherche`), bge-m3 suffit. `demande` utilise les deux. Les messages des serveurs vont dans `journaux/`.
+Pour traduire (commande `phrase`), le modèle de chat suffit. Pour chercher (`cherche`), bge-m3 suffit. `demande` utilise les deux. Les messages des serveurs vont dans `journaux/`.
 
 **Un index construit avec LM Studio reste utilisable** si llama-server sert le même fichier bge-m3. Pour le vérifier : `python3 outils/verifier_vecteurs.py`, qui recalcule quelques vecteurs et les compare à ceux de l'index.
 
@@ -105,7 +116,7 @@ python3 rag_breton.py phrase "$(cat lecon.txt)" --par-lots 5 --sortie lecon.html
 | `--par-lots N` | traduit N phrases par requête (5 est un bon compromis) |
 | `--une-par-une` | une requête par phrase : plus fidèle, mais lent sur un long texte |
 | `--sortie fichier.html / .xlsx / .tsv` | fiche de relecture : breton, mot à mot, traduction, points à vérifier, colonne pour les corrections |
-| `--memoire` (et `--exemples N`) | donne à Gemma des phrases proches déjà traduites par des humains (nécessite l'index) |
+| `--memoire` (et `--exemples N`) | donne au modèle des phrases proches déjà traduites par des humains (nécessite l'index) |
 | `--toponymes fichier.tsv` | noms de lieux bretons avec leur nom français (voir « Données ») |
 | `--commune Douarnenez` | commune dont parle le texte, pour choisir entre des lieux homonymes |
 | `--complements`, `--variantes` | autres dictionnaires personnels que ceux du dépôt |
@@ -119,7 +130,7 @@ Une fiche HTML déjà faite se convertit en Excel sans relancer la traduction : 
 python3 interface_web.py      # puis ouvrir http://127.0.0.1:8000
 ```
 
-ou, pour tout démarrer d'un coup (serveur de Gemma, puis interface) : `source demarrerWeb.sh`.
+ou, pour tout démarrer d'un coup (serveur du modèle de chat, puis interface) : `source demarrerWeb.sh`.
 
 L'interface lance simplement `rag_breton.py phrase` : elle donne les mêmes résultats et utilise les mêmes fichiers. Elle traduit un seul texte à la fois et n'écoute que la machine elle-même.
 
@@ -242,6 +253,21 @@ module = "paires.br_fr"
 
 Le module `paires.aucune` ne contient aucune règle : le modèle travaille alors avec la recherche hybride et, s'il y en a une, la paire Apertium. C'est le point de départ d'une autre langue ou d'un RAG sectoriel. Les fonctions qu'un module de paire peut fournir sont décrites dans `paires/__init__.py` ; celles qui manquent sont remplacées par celles du module vide.
 
+## Choix du modèle
+
+Qwen3.6-35B-A3B a remplacé Gemma 4 26B A4B comme modèle par défaut après une comparaison sur deux jeux de test, avec les mêmes aides (Apertium, mémoire, règles) :
+
+| Jeu de test | Mesure | Gemma 4 26B A4B | Qwen3.6-35B-A3B |
+|---|---|---|---|
+| ARBRES-Kenstur, 200 phrases isolées de plusieurs dialectes (`--une-par-une`) | chrF | 41,5 | **46,9** |
+| | BLEU | 15,6 | **22,2** |
+| | COMET | 52,9 | **61,5** |
+| *Kontañ kaoz*, extraits 6 et 7, 98 phrases de texte suivi (`--par-lots 5 --memoire`) | chrF | 62,5 | **66,5** |
+| | BLEU | 35,0 | **41,6** |
+| | durée | 25 min 46 s | **18 min 06 s** |
+
+Qwen devine mieux les mots qu'Apertium ne connaît pas, en particulier les formes dialectales. Il génère un peu plus lentement que Gemma, mais lit plus vite le contexte en lots : sur un texte suivi, il termine plus tôt. Mesures faites sur la configuration testée (portable de 2017, carte de 4 Go). Le détail des évaluations est dans [evaluation/](evaluation/).
+
 ## Mode direct, sans Apertium
 
 La commande `phrase` a deux modes :
@@ -249,7 +275,7 @@ La commande `phrase` a deux modes :
 - **mode habituel** : Apertium analyse la phrase, le script en tire un mot à mot français et des notes de grammaire, et le modèle ne voit que ce français ;
 - **mode direct** (`--direct`) : le modèle voit la phrase source elle-même, suivie d'exemples traduits par un humain, tirés de l'index par la recherche hybride (4 par phrase, `--exemples N` pour changer). C'est le RAG de traduction classique.
 
-Un troisième mode, **mixte**, garde le mot à mot et les notes et y ajoute la phrase source ; la consigne (`legende_mixte`) dit que le mot à mot et les notes l'emportent en cas de désaccord. **C'est le mode par défaut** (`[traduction] mode` dans `breton.toml`, `--mode` pour en changer) : sur les extraits 8 à 14 de *Kontañ kaoz* (336 lignes jamais utilisées pour les réglages), il obtient un chrF de 59,0, contre 55,7 pour le mode habituel et 47,2 pour le mode direct.
+Un troisième mode, **mixte**, garde le mot à mot et les notes et y ajoute la phrase source ; la consigne (`legende_mixte`) dit que le mot à mot et les notes l'emportent en cas de désaccord. **C'est le mode par défaut** (`[traduction] mode` dans `breton.toml`, `--mode` pour en changer) : sur les extraits 8 à 14 de *Kontañ kaoz* (336 lignes jamais utilisées pour les réglages), il obtient un chrF de 59,0, contre 55,7 pour le mode habituel et 47,2 pour le mode direct (mesures faites avec Gemma 4).
 
 Le mode direct est obligé quand la configuration n'a pas de section `[apertium]` : c'est ce qui permet d'utiliser le système pour une paire de langues sans Apertium, à condition d'avoir un corpus de phrases alignées. Ses consignes sont dans `breton.toml` (`systeme_direct`, `legende_direct`, `traduire_*_direct`).
 
@@ -264,24 +290,25 @@ rag_breton_preparation.py   construire ou compléter l'index
 rag_breton.py               traduire et chercher : mot, cherche, demande, phrase, fiche
 interface_web.py            interface web locale (FastAPI) pour la commande phrase
 demarrer_serveurs.py        démarre, vérifie ou arrête les serveurs llama-server
-demarrerWeb.sh              démarre le serveur de Gemma et l'interface
-breton.toml                 configuration : langues, Apertium, modèles, chemins, consignes
+demarrerWeb.sh              démarre le serveur du modèle de chat et l'interface
+breton.toml                 configuration : langues, Apertium, modèles, chemins, consignes (Qwen)
+breton-gemma.toml           la même, avec Gemma 4 comme modèle de chat
 complements.tsv             dictionnaire personnel : sens et expressions
 variantes.tsv               graphies dialectales → breton unifié
 commun/                     configuration, appels à Apertium, vecteurs bge-m3, textes, choix du module de paire
 paires/br_fr/               règles du breton vers le français : grammaire, mutations, dérivés
 paires/aucune/              module de paire vide (aucune règle)
 preparation/                lecture des corpus, écriture de l'index, données de l'Office
-traduction/                 recherche, mémoire, dialogue avec Gemma, fiches
+traduction/                 recherche, mémoire, dialogue avec le modèle, fiches
 outils/complements/         enrichir complements.tsv et variantes.tsv
 evaluation/                 scripts de comparaison des traducteurs
 ```
 
-Les règles de grammaire sont dans `paires/br_fr/grammaire.py` ; les consignes de Gemma et les réglages (serveurs, modèles, chemins) dans `breton.toml`.
+Les règles de grammaire sont dans `paires/br_fr/grammaire.py` ; les consignes du modèle et les réglages (serveurs, modèles, chemins) dans `breton.toml`.
 
 ## Autres traducteurs breton → français en local
 
-D'autres projets ont fait un autre choix : réentraîner un petit modèle de traduction sur des paires de phrases breton–français. Ces modèles comptent 418 millions de paramètres (contre 26 milliards pour Gemma 4 26B A4B, dont environ 4 milliards actifs pour chaque mot) et occupent environ 2 Go de mémoire. Ils tournent sur un portable courant, sans carte graphique.
+D'autres projets ont fait un autre choix : réentraîner un petit modèle de traduction sur des paires de phrases breton–français. Ces modèles comptent 418 millions de paramètres (contre 35 milliards pour Qwen3.6-35B-A3B, dont environ 3 milliards actifs pour chaque mot) et occupent environ 2 Go de mémoire. Ils tournent sur un portable courant, sans carte graphique.
 
 N'hésitez pas à faire vos propres comparaisons :
 
@@ -300,7 +327,7 @@ Nous avons comparé plusieurs de ces outils : les scripts et les résultats sont
 
 Code et dictionnaires personnels : **GPL-3.0-or-later**, © 2026 Anakeyn – Pierre Rouarch. Voir [LICENSE](LICENSE).
 
-Apertium et apertium-br-fr (GPL 2), llama.cpp (MIT), Gemma 4 (Apache 2.0) et bge-m3 (MIT) sont des dépendances installées à part, sous leurs propres licences. Les fichiers tirés des données de l'Office (`korpus_oplb.tsv`, `toponymes.tsv`) restent sous licence ODbL.
+Apertium et apertium-br-fr (GPL 2), llama.cpp (MIT), Qwen3.6 et Gemma 4 (Apache 2.0) et bge-m3 (MIT) sont des dépendances installées à part, sous leurs propres licences. Les fichiers tirés des données de l'Office (`korpus_oplb.tsv`, `toponymes.tsv`) restent sous licence ODbL.
 
 ## Sources et citations
 

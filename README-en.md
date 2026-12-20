@@ -2,17 +2,17 @@
 
 *[Version française](README.md)*
 
-> **Development version.** The stable version, described in the article on the Anakeyn blog, is [Anakeyn/rag-breton](https://github.com/Anakeyn/rag-breton). V2 replaces LM Studio with llama.cpp and gathers the settings in `breton.toml`.
+> **Development version.** The stable version, described in the article on the Anakeyn blog, is [Anakeyn/rag-breton](https://github.com/Anakeyn/rag-breton). V2 replaces LM Studio with llama.cpp, gathers the settings in `breton.toml` and uses the Qwen3.6-35B-A3B model by default instead of Gemma 4 (see "Choice of model").
 
 Rag-breton is a **Breton → French** translator that runs entirely on your own computer, without sending any text over the Internet. It has been tested on a 2017 laptop with 32 GB of memory.
 
-Breton is a Celtic language spoken in Brittany (France). Like many minoritised languages, it is poorly served by large language models, which have seen very little Breton text. Rag-breton therefore does not ask a language model to read Breton: a rule-based analyser does that, and the language model only writes French.
+Breton is a Celtic language spoken in Brittany (France). Like many minoritised languages, it is poorly served by large language models, which have seen very little Breton text. Rag-breton therefore does not rely on a language model to read Breton on its own: a rule-based analyser does the analysis, and the language model mainly writes French.
 
 For each sentence to translate, it works in three steps:
 
 1. **[Apertium](https://www.apertium.org)**, a free rule-based translator, analyses the Breton sentence: it reduces each word to its lemma, undoing the initial consonant mutations typical of Breton (*vorlu* → *morlu*), gives its part of speech, tense and person, and builds a word-by-word French gloss. It also provides its own rule-based translation.
-2. With the `--memoire` option, the system searches a **translation memory** (Breton sentences already translated by humans) for those most similar to the sentence: BM25 ranking on Apertium lemmas, then a Jaccard index filter. At most two examples are kept.
-3. **Gemma 4 26B A4B**, an open-weight language model served locally by [llama.cpp](https://github.com/ggml-org/llama.cpp) (free software, MIT licence), receives the word-by-word gloss, Apertium's translation and these examples, and writes a sentence in good French. Gemma never sees any Breton.
+2. With the `--memoire` option, the system searches a **translation memory** (Breton sentences already translated by humans) for those most similar to the sentence: BM25 ranking on Apertium lemmas, then a Jaccard index filter. At most two examples are kept, plus one translated sentence for each word unknown to Apertium. The sentence to translate is never used as an example.
+3. **Qwen3.6-35B-A3B**, an open-weight language model served locally by [llama.cpp](https://github.com/ggml-org/llama.cpp) (free software, MIT licence), receives the word-by-word gloss, Apertium's translation and these examples, and writes a sentence in good French. In mixed mode (the default), it also sees the Breton sentence and the examples in Breton; in usual mode, it sees no Breton at all, and the examples are given to it as word-by-word glosses.
 
 To search the corpus (about 400,000 Breton sentences) or explain a word, the system runs a **hybrid search**: by words (BM25 on Apertium lemmas) and by meaning (cosine similarity between [bge-m3](https://huggingface.co/BAAI/bge-m3) vectors), merged by *Reciprocal Rank Fusion*.
 
@@ -28,19 +28,20 @@ How it works is explained in detail (in French) in the article [Traduire le bret
 | Python | 3.14 | |
 | Apertium and apertium-br-fr | 3.9.12 and 0.5.1 (Ubuntu packages) | Breton analysis, word-by-word gloss |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`), built with Vulkan | | local model server |
-| Gemma 4 26B A4B QAT, GGUF file | | writing in French |
+| Qwen3.6-35B-A3B (UD-IQ4_XS), GGUF file | | writing in French |
+| or Gemma 4 26B A4B QAT, GGUF file | | same, former default model |
 | bge-m3, GGUF file | | search by meaning |
 
 ## Hardware
 
 | Use | Memory | Graphics card |
 |---|---|---|
-| Translating (Gemma 4 26B A4B) | 32 GB recommended: the model alone takes about 16 GB | optional; with 4 GB, Gemma's shared part runs on it and its experts on the CPU: translating two short sentences drops from 47 s to 8 s |
+| Translating (Qwen3.6-35B-A3B) | 32 GB recommended: the model alone takes about 18 GB (16 GB for Gemma 4 26B A4B) | optional; with 4 GB, the model's shared part runs on it and its experts on the CPU (`--cpu-moe` option): with Gemma, translating two short sentences dropped from 47 s to 8 s |
 | Building the index (bge-m3) | 8 GB is enough | optional, but much faster: a 4 GB NVIDIA card (GTX 1050 Ti) is enough |
 
 Tested configuration: Acer Aspire 7 laptop (2017), 4-core Intel Core i5, 32 GB of memory, GeForce GTX 1050 Ti 4 GB, Ubuntu 26.04 LTS.
 
-**Graphics memory.** On a 4 GB card, Gemma (about 3.4 GB) and bge-m3 (about 0.4 GB) fit together for translating and searching, but only just. Before building the index, stop Gemma: `python3 demarrer_serveurs.py --arreter --seulement chat`.
+**Graphics memory.** On a 4 GB card, the chat model's shared part and bge-m3 (about 0.4 GB) fit together for translating and searching, but only just. Before building the index, stop the chat model: `python3 demarrer_serveurs.py --arreter --seulement chat`.
 
 **Indexing time.** bge-m3 encodes about 36 sentences per second on the graphics card, against 3 to 7 on the CPU. For the roughly 400,000 sentences of the corpus, this takes about 3 hours on the card, and 16 to 37 hours on the CPU. Without a graphics card, the `--sans-embeddings` option builds a word-only search index in a few minutes.
 
@@ -79,13 +80,23 @@ cmake --build build --config Release -j 4 --target llama-server
 ~/llama.cpp/build/bin/llama-server --version
 ```
 
-You then need both models in GGUF format, from [Hugging Face](https://huggingface.co): Gemma 4 26B A4B (preferably the QAT version) and bge-m3. If LM Studio has already downloaded them, its files will do: `find ~/.lmstudio/models -name '*.gguf'` lists them. Put their paths in the `[llama_cpp]` section of `breton.toml` (`fichier_chat`, `fichier_embedding`).
+You then need both models in GGUF format, from [Hugging Face](https://huggingface.co): the chat model and bge-m3. For the chat model, Qwen3.6-35B-A3B in its UD-IQ4_XS version (17.7 GB, Apache 2.0 licence):
+
+```bash
+wget -c -P ~/modeles https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf
+```
+
+`wget -c` resumes an interrupted download: if it stops, run the same command again (`hf download` copes badly with unstable connections). The Q4_K_M versions (22 GB and more) leave too little memory with 32 GB.
+
+If LM Studio has already downloaded models, its files will do: `find ~/.lmstudio/models -name '*.gguf'` lists them. Put their paths in the `[llama_cpp]` section of `breton.toml` (`fichier_chat`, `fichier_embedding`).
+
+**Gemma 4 26B A4B** (QAT version, `gemma-4-26B-A4B-it-QAT-Q4_0.gguf` from lmstudio-community) can still be used: the `breton-gemma.toml` configuration points to it. Give it to both commands, `demarrer_serveurs.py --config breton-gemma.toml` and `rag_breton.py --config breton-gemma.toml`. The running server decides which model is used: both configurations share port 8080.
 
 Then, from the project folder:
 
 ```bash
-python3 demarrer_serveurs.py                     # Gemma (port 8080) and bge-m3 (port 8081)
-python3 demarrer_serveurs.py --seulement chat    # Gemma only, to translate
+python3 demarrer_serveurs.py                     # chat model (port 8080) and bge-m3 (port 8081)
+python3 demarrer_serveurs.py --seulement chat    # chat model only, to translate
 python3 demarrer_serveurs.py --etat              # which ones answer?
 python3 demarrer_serveurs.py --arreter
 ```
@@ -94,7 +105,7 @@ Server messages go to `journaux/`.
 
 **An index built with LM Studio remains usable** if llama-server serves the same bge-m3 file. To check: `python3 outils/verifier_vecteurs.py`, which recomputes a few vectors and compares them with those in the index.
 
-To translate (`phrase` command), Gemma is enough. To search (`cherche`), bge-m3 is enough. `demande` uses both.
+To translate (`phrase` command), the chat model is enough. To search (`cherche`), bge-m3 is enough. `demande` uses both.
 
 ## Translating a text
 
@@ -111,7 +122,7 @@ python3 rag_breton.py phrase "$(cat lesson.txt)" --par-lots 5 --sortie lesson.ht
 | `--par-lots N` | translates N sentences per request (5 is a good compromise) |
 | `--une-par-une` | one request per sentence: more faithful, but slow on a long text |
 | `--sortie file.html / .xlsx / .tsv` | review sheet: Breton, word-by-word gloss, translation, points to check, a column for corrections |
-| `--memoire` (and `--exemples N`) | gives Gemma similar sentences already translated by humans (requires the index) |
+| `--memoire` (and `--exemples N`) | gives the model similar sentences already translated by humans (requires the index) |
 | `--toponymes file.tsv` | Breton place names with their French names (see "Data") |
 | `--commune Douarnenez` | the town the text is about, to choose between places with the same name |
 | `--complements`, `--variantes` | other personal dictionaries than those of the repository |
@@ -125,7 +136,7 @@ An existing HTML review sheet can be converted to Excel without translating agai
 python3 interface_web.py      # then open http://127.0.0.1:8000
 ```
 
-or, to start everything at once (Gemma server, then interface): `source demarrerWeb.sh`.
+or, to start everything at once (chat model server, then interface): `source demarrerWeb.sh`.
 
 The interface simply runs `rag_breton.py phrase`: it gives the same results and uses the same files. It translates one text at a time and only listens to the local machine.
 
@@ -248,6 +259,21 @@ module = "paires.br_fr"
 
 The `paires.aucune` module contains no rules: the model then works with the hybrid search and, if there is one, the Apertium pair. It is the starting point for another language or a sector-specific RAG. The functions a language-pair module can provide are described in `paires/__init__.py`; missing ones are taken from the empty module.
 
+## Choice of model
+
+Qwen3.6-35B-A3B replaced Gemma 4 26B A4B as the default model after a comparison on two test sets, with the same aids (Apertium, memory, rules):
+
+| Test set | Measure | Gemma 4 26B A4B | Qwen3.6-35B-A3B |
+|---|---|---|---|
+| ARBRES-Kenstur, 200 isolated sentences from several dialects (`--une-par-une`) | chrF | 41.5 | **46.9** |
+| | BLEU | 15.6 | **22.2** |
+| | COMET | 52.9 | **61.5** |
+| *Kontañ kaoz*, extracts 6 and 7, 98 sentences of running text (`--par-lots 5 --memoire`) | chrF | 62.5 | **66.5** |
+| | BLEU | 35.0 | **41.6** |
+| | duration | 25 min 46 s | **18 min 06 s** |
+
+Qwen is better at guessing words that Apertium does not know, especially dialectal forms. It generates a little more slowly than Gemma, but reads the context faster in batches: on running text, it finishes sooner. Measured on the tested configuration (2017 laptop, 4 GB card). The detailed evaluations are in [evaluation/](evaluation/) (in French).
+
 ## Direct mode, without Apertium
 
 The `phrase` command has two modes:
@@ -255,7 +281,7 @@ The `phrase` command has two modes:
 - **usual mode**: Apertium analyses the sentence, the script derives a French word-for-word gloss and grammar notes from it, and the model only sees this French;
 - **direct mode** (`--direct`): the model sees the source sentence itself, followed by examples translated by a human, taken from the index by the hybrid search (4 per sentence, `--exemples N` to change). This is the classic translation RAG.
 
-A third, **mixed** mode keeps the word-for-word gloss and the notes and adds the source sentence; the prompt (`legende_mixte`) says the gloss and notes win in case of disagreement. **It is the default mode** (`[traduction] mode` in `breton.toml`, `--mode` to change it): on extracts 8 to 14 of *Kontañ kaoz* (336 lines never used for tuning), it reaches a chrF of 59.0, against 55.7 for the usual mode and 47.2 for direct mode.
+A third, **mixed** mode keeps the word-for-word gloss and the notes and adds the source sentence; the prompt (`legende_mixte`) says the gloss and notes win in case of disagreement. **It is the default mode** (`[traduction] mode` in `breton.toml`, `--mode` to change it): on extracts 8 to 14 of *Kontañ kaoz* (336 lines never used for tuning), it reaches a chrF of 59.0, against 55.7 for the usual mode and 47.2 for direct mode (measured with Gemma 4).
 
 Direct mode is mandatory when the configuration has no `[apertium]` section: this is what allows the system to be used for a language pair without Apertium, provided there is a corpus of aligned sentences. Its prompts are in `breton.toml` (`systeme_direct`, `legende_direct`, `traduire_*_direct`).
 
@@ -270,24 +296,25 @@ rag_breton_preparation.py   build or extend the index
 rag_breton.py               translate and search: mot, cherche, demande, phrase, fiche
 interface_web.py            local web interface (FastAPI) for the phrase command
 demarrer_serveurs.py        starts, checks or stops the llama-server servers
-demarrerWeb.sh              starts the Gemma server and the interface
-breton.toml                 configuration: languages, Apertium, models, paths, prompts
+demarrerWeb.sh              starts the chat model server and the interface
+breton.toml                 configuration: languages, Apertium, models, paths, prompts (Qwen)
+breton-gemma.toml           the same, with Gemma 4 as chat model
 complements.tsv             personal dictionary: meanings and expressions
 variantes.tsv               dialectal spellings → standard Breton
 commun/                     configuration, calls to Apertium, bge-m3 vectors, texts, choice of the language-pair module
 paires/br_fr/               rules for Breton into French: grammar, mutations, derived words
 paires/aucune/              empty language-pair module (no rules)
 preparation/                reading the corpora, writing the index, Office data
-traduction/                 search, memory, dialogue with Gemma, review sheets
+traduction/                 search, memory, dialogue with the model, review sheets
 outils/complements/         enriching complements.tsv and variantes.tsv
 evaluation/                 scripts used to compare the translators
 ```
 
-The grammar rules are in `paires/br_fr/grammaire.py`; the Gemma prompts and the settings (servers, models, paths) in `breton.toml`.
+The grammar rules are in `paires/br_fr/grammaire.py`; the model prompts and the settings (servers, models, paths) in `breton.toml`.
 
 ## Other local Breton → French translators
 
-Other projects made a different choice: fine-tuning a small translation model on Breton–French sentence pairs. These models have 418 million parameters (against 26 billion for Gemma 4 26B A4B, of which about 4 billion are active for each word) and take about 2 GB of memory. They run on an ordinary laptop, without a graphics card.
+Other projects made a different choice: fine-tuning a small translation model on Breton–French sentence pairs. These models have 418 million parameters (against 35 billion for Qwen3.6-35B-A3B, of which about 3 billion are active for each word) and take about 2 GB of memory. They run on an ordinary laptop, without a graphics card.
 
 Feel free to make your own comparisons:
 
@@ -306,7 +333,7 @@ We compared several of these tools on two test sets: the scripts and results are
 
 Code and personal dictionaries: **GPL-3.0-or-later**, © 2026 Anakeyn – Pierre Rouarch. See [LICENSE](LICENSE).
 
-Apertium and apertium-br-fr (GPL 2), llama.cpp (MIT), Gemma 4 (Apache 2.0) and bge-m3 (MIT) are dependencies installed separately, under their own licences. Files derived from the Office's data (`korpus_oplb.tsv`, `toponymes.tsv`) remain under the ODbL licence.
+Apertium and apertium-br-fr (GPL 2), llama.cpp (MIT), Qwen3.6 and Gemma 4 (Apache 2.0) and bge-m3 (MIT) are dependencies installed separately, under their own licences. Files derived from the Office's data (`korpus_oplb.tsv`, `toponymes.tsv`) remain under the ODbL licence.
 
 ## Sources and citations
 

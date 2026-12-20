@@ -63,7 +63,8 @@ graine = 42
 [llama_cpp]
 programme = "~/llama.cpp/build/bin/llama-server"   # compilé comme dans le README
 # fichiers GGUF ; ceux qu'a téléchargés LM Studio conviennent (~/.lmstudio/models/…)
-fichier_chat = "~/modeles/gemma-4-26b-a4b-qat.gguf"
+fichier_chat = "~/modeles/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf" 
+#fichier_chat = "~/modeles/gemma-4-26b-a4b-qat.gguf"
 fichier_embedding = "~/modeles/bge-m3.gguf"
 # Gemma 4 26B A4B est un modèle à « experts » (MoE). Réglages mesurés sur un
 # portable i5 4 cœurs, 32 Go, GTX 1050 Ti 4 Go (deux phrases courtes, à chaud :
@@ -76,12 +77,14 @@ fichier_embedding = "~/modeles/bge-m3.gguf"
 #                        copiés vers la carte à chaque requête : lecture 8 -> 30 tokens/s
 #   --reasoning off      pas de « réflexion » avant chaque traduction
 # Sans carte graphique : remplacer "-ngl", "99", "--cpu-moe" par "-ngl", "0".
+# on remplace "google/gemma-4-26b-a4b-qat" par "qwen3.6-35b-a3b"
 options_chat = [
-    "--alias", "google/gemma-4-26b-a4b-qat",
+    "--alias", "qwen3.6-35b-a3b",
     "-c", "8192", "-np", "1", "-ngl", "99", "--cpu-moe", "--jinja",
     "--swa-full", "--no-op-offload",
     "--reasoning", "off",
 ]
+
 # bge-m3 : sur la carte graphique (-ngl 99) ; une phrase doit tenir dans un
 # lot physique (-ub) : 2 048 tokens
 options_embedding = [
@@ -144,6 +147,8 @@ en tête l'élément mis en relief : remets les mots dans l'ordre naturel du \
 français, mais laisse en tête les mots d'ouverture (oui, non, interjections). \
 Réponds brièvement, en français, uniquement par la traduction demandée, même \
 si le document ne contient qu'un mot."""
+
+#Lignes retirées au dessus avant "Réponds brièvement, en français...
 
 # placée avant les documents en mot à mot
 legende_mot_a_mot = """\
