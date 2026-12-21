@@ -6,12 +6,14 @@ demarrer_serveurs.py — démarrer, vérifier ou arrêter les serveurs des modè
 
 Deux serveurs llama-server (llama.cpp, logiciel libre sous licence MIT), décrits
 dans la section [llama_cpp] de breton.toml :
-  chat        Gemma : traduction et réponses (commandes phrase et demande)
+  chat        modèle de chat (Qwen3.6-35B-A3B par défaut, ou Gemma 4) :
+              traduction et réponses (commandes phrase et demande)
   embedding   bge-m3 : recherche par le sens et construction de l'index
 
 Exemples :
   python3 demarrer_serveurs.py                      # les deux
-  python3 demarrer_serveurs.py --seulement chat     # Gemma seul (commande phrase)
+  python3 demarrer_serveurs.py --seulement chat     # modèle de chat seul (commande phrase)
+  python3 demarrer_serveurs.py --config breton-gemma.toml --seulement chat   # avec Gemma
   python3 demarrer_serveurs.py --etat               # lesquels répondent ?
   python3 demarrer_serveurs.py --arreter            # arrêter ceux qu'on a lancés
 

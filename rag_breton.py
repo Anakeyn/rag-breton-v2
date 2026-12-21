@@ -459,7 +459,7 @@ def main():
     p.add_argument("--voir-contexte", action="store_true",
                    help="afficher le contexte complet envoyé au modèle")
     p.add_argument("--voir-reflexion", action="store_true",
-                   help="afficher la réflexion du modèle (Gemma 4…) au lieu d'un compteur")
+                   help="afficher la réflexion du modèle (Qwen, Gemma 4…) au lieu d'un compteur")
     p.add_argument("--max-tokens", type=int, default=8000,
                    help="longueur maximale de la réponse, réflexion comprise (0 = sans limite)")
     p.add_argument("--temperature", type=float, default=reglage("modeles.temperature"),

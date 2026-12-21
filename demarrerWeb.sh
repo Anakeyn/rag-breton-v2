@@ -1,8 +1,8 @@
-# demarrerWeb.sh — démarre le serveur de Gemma (llama-server) et lance l'interface web.
+# demarrerWeb.sh — démarre le serveur du modèle de chat (llama-server) et lance l'interface web.
 # À lancer depuis le dossier du projet avec : source demarrerWeb.sh
 # L'environnement Python est cherché dans ~/venv-rag-v2 ; pour un autre chemin :
 #   VENV=~/mon-venv source demarrerWeb.sh
-# Le serveur de Gemma reste lancé après l'interface ; pour l'arrêter :
+# Le serveur du modèle de chat reste lancé après l'interface ; pour l'arrêter :
 #   python3 demarrer_serveurs.py --arreter
 source "${VENV:-$HOME/venv-rag-v2}/bin/activate"
 set +H

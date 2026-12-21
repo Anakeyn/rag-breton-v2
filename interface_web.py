@@ -13,7 +13,7 @@ commande reste la référence, avec les mêmes options et les mêmes fichiers
 (complements.tsv, variantes.tsv, index_breton…) et la même configuration :
 breton.toml, ou celle donnée par --config (transmise par RAG_CONFIG).
 
-Une seule traduction à la fois : Gemma occupe déjà tout le processeur.
+Une seule traduction à la fois : le modèle occupe déjà tout le processeur.
 Le serveur n'écoute que sur 127.0.0.1 (cette machine), pas sur le réseau.
 """
 
@@ -54,7 +54,7 @@ class Demande(BaseModel):
 
 async def lire(flux, nom, file):
     """Recopie un flux du sous-processus dans la file, morceau par morceau
-    (pas ligne par ligne : la réponse de Gemma arrive mot à mot)."""
+    (pas ligne par ligne : la réponse du modèle arrive mot à mot)."""
     while True:
         morceau = await flux.read(512)
         if not morceau:
@@ -185,7 +185,7 @@ PAGE = r"""<!DOCTYPE html>
   .vide { color:var(--doux); padding:10px 0; }
 </style></head>
 <body>
-<header><h1>RAG {{source}}</h1><span>Apertium + Gemma (llama.cpp) — traduction {{source}} → {{cible}}</span></header>
+<header><h1>RAG {{source}}</h1><span>Apertium + modèle local (llama.cpp) — traduction {{source}} → {{cible}}</span></header>
 <main>
   <section id="zone-breton">
     <h2>{{Source}} <label class="second" style="text-transform:none;letter-spacing:0;cursor:pointer">

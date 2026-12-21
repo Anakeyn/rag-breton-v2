@@ -1,0 +1,258 @@
+# breton.toml — configuration du RAG breton → français
+#
+# Tout ce qui est propre à la langue et à l'installation est ici : langues,
+# paire Apertium, modèles, chemins des données, consignes données au modèle.
+# Pour une autre langue ou un autre domaine, on copie ce fichier, on l'adapte,
+# puis on le désigne avec --config autre.toml (ou la variable RAG_CONFIG).
+#
+# Ordre de priorité : option de la ligne de commande > ce fichier.
+# Les chemins relatifs sont comptés à partir du dossier de ce fichier.
+#
+# Les règles de grammaire, les mutations et les dérivés sont dans le module de
+# paire (paires/br_fr/, choisi par [langues] module) : ce sont des
+# programmes, pas des réglages.
+
+
+[langues]
+source = "br"
+cible = "fr"
+nom_source = "breton"
+nom_cible = "français"
+# module de paire : règles de grammaire, mutations, notes (paires/br_fr/) ;
+# "paires.aucune" pour travailler sans règles propres à la langue
+module = "paires.br_fr"
+# un mot : lettres, avec « c'h » à l'intérieur (merc'hed)
+motif_mot = "[^\\W\\d_]+(?:'h[^\\W\\d_]*)*"
+# lettres qu'Apertium coupe à l'apostrophe dans un mot inconnu (troc'hiñ)
+lettres_apostrophe = ["c'h"]
+
+
+[apertium]
+paire = "br-fr"                     # apertium -u br-fr, br-fr.automorf.bin…
+paquets = "apertium apertium-br-fr" # pour le message d'installation
+# dossiers où chercher br-fr.automorf.bin (le premier trouvé l'emporte)
+dossiers = [
+    "/usr/share/apertium/apertium-br-fr",
+    "/usr/local/share/apertium/apertium-br-fr",
+]
+lot = 2000                          # phrases envoyées par appel à lt-proc
+
+
+[serveurs]
+# API compatibles OpenAI des deux serveurs llama-server (llama.cpp, licence MIT)
+chat = "http://127.0.0.1:8080/v1"          # modèle de chat : traduction, réponses
+embedding = "http://127.0.0.1:8081/v1"     # bge-m3 : recherche par le sens
+
+
+[modeles]
+# nom du modèle d'embedding : enregistré dans l'index, qui le vérifie avant
+# d'utiliser ses vecteurs. Le changer oblige à recalculer les vecteurs.
+embedding = "lm-kit/text-embedding-bge-m3"
+lot_embedding = 64                      # phrases envoyées par requête d'embedding
+chat = ""                               # vide : le modèle annoncé par le serveur de chat
+# 0 : toujours la réponse la plus probable, la même à chaque fois (évaluations).
+# 0,2 à 0,3 : traduction un peu plus variée ; au-delà, le modèle s'éloigne du texte.
+temperature = 0.0
+# graine du tirage au sort quand la température dépasse 0 : même graine, même
+# texte, même résultat (évaluations reproductibles) ; -1 = tirage différent à
+# chaque fois
+graine = 42
+
+
+# Lancement des serveurs par demarrer_serveurs.py
+[llama_cpp]
+programme = "~/llama.cpp/build/bin/llama-server"   # compilé comme dans le README
+# fichiers GGUF ; ceux qu'a téléchargés LM Studio conviennent (~/.lmstudio/models/…)
+fichier_chat = "~/modeles/Qwen3.5-4B-Q4_K_M.gguf"
+#fichier_chat = "~/modeles/gemma-4-26b-a4b-qat.gguf"
+fichier_embedding = "~/modeles/bge-m3.gguf"
+# Gemma 4 26B A4B, comme Qwen3.6-35B-A3B, est un modèle à « experts » (MoE). Réglages mesurés (avec Gemma) sur un
+# portable i5 4 cœurs, 32 Go, GTX 1050 Ti 4 Go (deux phrases courtes, à chaud :
+# 5 min 46 s au départ, 8 s à l'arrivée) :
+#   -ngl 99 --cpu-moe    partie commune sur la carte (≈ 2,4 Go), experts sur le
+#                        processeur : génération 9 -> 14 tokens/s
+#   --swa-full           cache complet malgré l'attention à fenêtre glissante :
+#                        le début commun des requêtes n'est plus relu
+#   --no-op-offload      les experts calculent sur le processeur au lieu d'être
+#                        copiés vers la carte à chaque requête : lecture 8 -> 30 tokens/s
+#   --reasoning off      pas de « réflexion » avant chaque traduction
+# Sans carte graphique : remplacer "-ngl", "99", "--cpu-moe" par "-ngl", "0".
+# on remplace "google/gemma-4-26b-a4b-qat" par "qwen3.6-35b-a3b"
+options_chat = [
+    "--alias", "qwen3.5-4b",
+    "-c", "8192", "-np", "1", "-ngl", "99", "--jinja",
+    "--no-op-offload",
+    "--reasoning", "off",
+]
+
+# bge-m3 : sur la carte graphique (-ngl 99) ; une phrase doit tenir dans un
+# lot physique (-ub) : 2 048 tokens
+options_embedding = [
+    "--alias", "lm-kit/text-embedding-bge-m3",
+    "--embedding", "--pooling", "cls",
+    "-c", "8192", "-b", "2048", "-ub", "2048", "-ngl", "99",
+]
+# dossier des journaux des serveurs (relatif au dossier de ce fichier)
+journaux = "journaux"
+# attente maximale du chargement d'un modèle, en secondes
+attente = 600
+
+
+[chemins]
+index = "index_breton"
+complements = "complements.tsv"
+variantes = "variantes.tsv"
+toponymes = "donnees/dictionnaires/toponymes.tsv"
+
+
+[traduction]
+# traduction par lots (--par-lots) ou une par une : nombre de phrases déjà
+# traduites rappelées à Gemma, pour qu'il garde le fil (genre du sujet : elle /
+# il, personnes, noms) ; 0 = aucune
+phrases_precedentes = 2
+# mode de traduction de la commande phrase (--mode pour le changer) :
+# "mixte" = phrase bretonne + mot à mot + notes (le meilleur : chrF 59,0 sur les
+# extraits 8 à 14 de Kontañ kaoz, contre 55,7 en "habituel", mot à mot + notes
+# seulement, et 47,2 en "direct", phrase + exemples, sans Apertium)
+mode = "mixte"
+
+
+# Corrections du texte saisi, avant l'analyse (commande phrase)
+[pretraitement]
+# abréviations faites de lettres isolées, développées (Apertium ne les connaît pas)
+abreviations = { "d.l.e." = "da lavarout eo", "h.a." = "hag all" }
+# caractères remplacés : Ꝃ (k barré), abréviation traditionnelle de « Ker »
+caracteres = { "Ꝃ" = "Ker", "ꝃ" = "ker" }
+
+
+# Consignes données au modèle de langue.
+# Volontairement courtes : Gemma 4 récite chaque consigne dans sa réflexion
+# avant de travailler, et sur le processeur chaque mot coûte cher.
+# (En TOML, une barre oblique inverse en fin de ligne recolle la ligne
+# suivante : le texte envoyé au modèle tient sur une seule ligne.)
+[consignes]
+
+# commandes cherche/demande : le modèle voit le breton et les aides
+systeme = """\
+Réponds en français, brièvement. Tu peux citer les phrases et les mots \
+bretons fournis, mais n'invente aucun mot breton. Les lignes « Apertium » et \
+« Gloses » sont des aides automatiques, parfois fausses : traduis en bon \
+français sans les recopier."""
+
+# commande phrase et option --explique : le modèle ne voit que du français
+systeme_mot_a_mot = """\
+Tu es traducteur. Tu transformes un mot à mot fiable en phrase française \
+correcte et naturelle. Le mot à mot suit l'ordre des mots breton, qui place \
+en tête l'élément mis en relief : remets les mots dans l'ordre naturel du \
+français, mais laisse en tête les mots d'ouverture (oui, non, interjections). \
+Réponds brièvement, en français, uniquement par la traduction demandée, même \
+si le document ne contient qu'un mot."""
+
+#Lignes retirées au dessus avant "Réponds brièvement, en français...
+
+# placée avant les documents en mot à mot
+legende_mot_a_mot = """\
+Chaque document est une phrase bretonne que tu ne vois pas, donnée sous trois \
+formes : un « Mot à mot » français fiable, établi par un analyseur (entre \
+crochets : temps, personne, nombre ; « inconnu » = mot absent du dictionnaire : \
+si un exemple de la mémoire de traduction contient ce mot, reprends sa traduction ; \
+un « sens probable » n'est qu'une hypothèse tirée de la forme du mot, souvent \
+fausse : ne la retiens que si elle s'accorde avec le reste de la phrase ; \
+sinon garde le mot tel quel), une \
+« Traduction automatique » souvent maladroite, et des « Notes » à respecter."""
+
+# ajoutée à la légende avec --memoire (commence par une espace)
+legende_memoire = """ Certains documents sont suivis d'« Exemples » : d'autres phrases, données \
+elles aussi en mot à mot, avec leur traduction faite par un humain. Ils \
+servent seulement à comprendre le vocabulaire et les tournures : ne les \
+traduis pas et n'en recopie pas le contenu."""
+
+# même chose en mode mixte (exemples donnés en breton ; commence par une espace)
+legende_memoire_mixte = """ Certains documents sont suivis d'« Exemples » : \
+d'autres phrases bretonnes, avec leur traduction faite par un humain, tirées \
+d'un corpus. Sers-t'en pour le vocabulaire et les tournures, en particulier \
+pour un mot que le mot à mot laisse inconnu : ne les traduis pas et n'en \
+recopie pas le contenu dans ta traduction."""
+
+# question par défaut de la commande demande
+question_defaut = "Traduis ces phrases."
+
+# commande phrase, tout le texte en une requête
+traduire_texte = """\
+Pour chaque document, écris une traduction en bon français, fidèle \
+au mot à mot et conforme aux notes, sans rien ajouter ni retrancher."""
+# … suivie de l'une de ces deux fins (commencent par une espace)
+fin_si_inconnus = " Puis, en une ligne, signale ce qui reste incertain (mots inconnus)."
+fin_sans_inconnus = " Réponds uniquement par la traduction."
+
+# commande phrase --une-par-une
+traduire_une = """\
+Traduis ce document en bon français, fidèle au mot à mot et \
+conforme aux notes, sans rien ajouter ni retrancher. \
+Réponds uniquement par la traduction."""
+
+# commande phrase --par-lots N
+traduire_lot = """\
+Traduis chaque document séparément, en bon français, fidèle à son \
+propre mot à mot et conforme aux notes, sans rien ajouter ni \
+retrancher. Réponds uniquement par les traductions, une par ligne, \
+chacune précédée de son numéro entre crochets."""
+
+# mode mixte (phrase --mixte) : remplace legende_mot_a_mot ; le modèle voit
+# aussi la phrase bretonne
+legende_mixte = """\
+Chaque document est une phrase bretonne, donnée sous quatre formes : la \
+phrase « Breton » elle-même ; un « Mot à mot » français fiable, établi par un \
+analyseur (entre crochets : temps, personne, nombre ; « inconnu » = mot absent \
+du dictionnaire : si un exemple de la mémoire de traduction contient ce mot, \
+reprends sa traduction ; un « sens probable » n'est qu'une hypothèse tirée de la \
+forme du mot, souvent fausse : ne la retiens que si elle s'accorde avec le reste \
+de la phrase ; sinon garde le mot tel quel) ; une « Traduction automatique » \
+souvent maladroite ; des « Notes » à respecter. Ta connaissance du breton est \
+limitée : en cas de désaccord, le mot à mot et les notes l'emportent sur ce que \
+tu crois lire dans la phrase bretonne. Sers-toi de celle-ci pour la \
+ponctuation, les noms propres, les citations en français et les mots que le \
+mot à mot laisse inconnus. Ne remplace jamais un nom propre (personne, lieu, \
+organisme) par un autre : garde la forme bretonne, ou la forme française \
+donnée par le mot à mot ; un nom d'organisme fait de mots ordinaires peut se \
+traduire mot pour mot. Traduis toute la phrase : chaque verbe conjugué du \
+mot à mot doit se retrouver dans ta traduction."""
+
+# mode direct (phrase --direct, ou configuration sans section [apertium]) :
+# le modèle voit la phrase bretonne et des exemples traduits tirés de l'index
+systeme_direct = """\
+Tu es traducteur du breton vers le français. Tu traduis des phrases bretonnes \
+en français correct et naturel, fidèlement. Réponds brièvement, en français, \
+uniquement par la traduction demandée, même si le document ne contient qu'un \
+mot."""
+
+# placée avant les documents en mode direct
+legende_direct = """\
+Chaque document est une phrase bretonne, numérotée. La plupart sont suivis \
+d'« Exemples » : des phrases bretonnes proches, tirées d'un corpus, avec leur \
+traduction faite par un humain. Ils servent seulement à comprendre le \
+vocabulaire et les tournures : ne les traduis pas et n'en recopie pas le \
+contenu."""
+
+traduire_texte_direct = """\
+Pour chaque document, écris une traduction en bon français, fidèle, sans \
+rien ajouter ni retrancher."""
+
+traduire_une_direct = """\
+Traduis ce document en bon français, fidèlement, sans rien ajouter ni \
+retrancher. Réponds uniquement par la traduction."""
+
+traduire_lot_direct = """\
+Traduis chaque document séparément, en bon français, fidèlement, sans rien \
+ajouter ni retrancher. Réponds uniquement par les traductions, une par ligne, \
+chacune précédée de son numéro entre crochets."""
+
+# commande demande --explique : traduire_texte + fin_si_inconnus, puis la
+# question de l'utilisateur si elle diffère de question_defaut
+question_utilisateur = "\nQuestion de l'utilisateur : "
+
+# ajoutée après la question, en traduction par lots ou une par une, suivie des
+# dernières traductions (commence par un saut de ligne : \n)
+contexte_precedent = """\nPour le contexte seulement (ne pas les retraduire), les phrases précédentes \
+du même texte, déjà traduites : elles disent de qui il est question (elle ou \
+il, je, nous…) :"""

@@ -3,15 +3,15 @@
 """
 Mémoire de traduction : des phrases du corpus déjà traduites par un humain
 (paires « breton<TAB>français », comme celles de l'Office public de la langue
-bretonne) servent d'exemples à Gemma pendant la traduction d'une leçon.
+bretonne) servent d'exemples au modèle pendant la traduction d'une leçon.
 
-Gemma ne voit toujours aucun breton : chaque exemple lui est donné sous la forme
+En mode habituel, le modèle ne voit aucun breton : chaque exemple lui est donné sous la forme
 « mot à mot français → traduction humaine ». Deux usages :
 - exemples proches : les phrases traduites qui partagent le plus de mots
   (lemmes) avec la phrase à traduire, pour le vocabulaire et les tournures
   (en mode mixte : recherche hybride, voir gemma.aides_memoire) ;
 - mots inconnus d'Apertium : une phrase traduite qui contient le mot, pour
-  que Gemma en devine le sens d'après la traduction humaine.
+  que le modèle en devine le sens d'après la traduction humaine.
 """
 
 import json

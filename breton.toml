@@ -40,7 +40,7 @@ lot = 2000                          # phrases envoyées par appel à lt-proc
 
 [serveurs]
 # API compatibles OpenAI des deux serveurs llama-server (llama.cpp, licence MIT)
-chat = "http://127.0.0.1:8080/v1"          # Gemma : traduction, réponses
+chat = "http://127.0.0.1:8080/v1"          # modèle de chat : traduction, réponses
 embedding = "http://127.0.0.1:8081/v1"     # bge-m3 : recherche par le sens
 
 
@@ -51,7 +51,7 @@ embedding = "lm-kit/text-embedding-bge-m3"
 lot_embedding = 64                      # phrases envoyées par requête d'embedding
 chat = ""                               # vide : le modèle annoncé par le serveur de chat
 # 0 : toujours la réponse la plus probable, la même à chaque fois (évaluations).
-# 0,2 à 0,3 : traduction un peu plus variée ; au-delà, Gemma s'éloigne du texte.
+# 0,2 à 0,3 : traduction un peu plus variée ; au-delà, le modèle s'éloigne du texte.
 temperature = 0.0
 # graine du tirage au sort quand la température dépasse 0 : même graine, même
 # texte, même résultat (évaluations reproductibles) ; -1 = tirage différent à
@@ -66,7 +66,7 @@ programme = "~/llama.cpp/build/bin/llama-server"   # compilé comme dans le READ
 fichier_chat = "~/modeles/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf" 
 #fichier_chat = "~/modeles/gemma-4-26b-a4b-qat.gguf"
 fichier_embedding = "~/modeles/bge-m3.gguf"
-# Gemma 4 26B A4B est un modèle à « experts » (MoE). Réglages mesurés sur un
+# Gemma 4 26B A4B, comme Qwen3.6-35B-A3B, est un modèle à « experts » (MoE). Réglages mesurés (avec Gemma) sur un
 # portable i5 4 cœurs, 32 Go, GTX 1050 Ti 4 Go (deux phrases courtes, à chaud :
 # 5 min 46 s au départ, 8 s à l'arrivée) :
 #   -ngl 99 --cpu-moe    partie commune sur la carte (≈ 2,4 Go), experts sur le

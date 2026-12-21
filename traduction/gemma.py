@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Anakeyn – Pierre Rouarch
 """
-Dialogue avec le modèle de chat (Gemma) servi par llama-server : prompts, contexte
+Dialogue avec le modèle de chat (Qwen, Gemma…) servi par llama-server : prompts, contexte
 envoyé (mot à mot français, sans breton), réponse au fil de l'eau et timing.
 """
 
@@ -225,7 +225,7 @@ def contexte_direct(phrases, indices, args, automorf, debut=1):
 
 def aides_memoire(textes, analyses, args, automorf, breton=False):
     """Texte ajouté à chaque document : exemples traduits par un humain, sous
-    forme de mot à mot (mode habituel : Gemma ne voit pas de breton) ou en
+    forme de mot à mot (mode habituel : le modèle ne voit pas de breton) ou en
     breton (breton=True, mode mixte). Ajoute aussi des lignes « MÉMOIRE » à
     l'analyse affichée pour l'utilisateur."""
     trouves = chercher(textes, [a["mot_a_mot"] for a in analyses], args, automorf)
@@ -282,7 +282,7 @@ def generer(question, documents, args, mesures=None):
     """Réponse du modèle en streaming : le texte s'affiche au fur et à mesure.
     Pas de limite globale de durée ; on n'abandonne que si le serveur reste
     muet plus de --delai secondes d'affilée (lecture du prompt comprise).
-    La « réflexion » des modèles qui raisonnent (Gemma 4…) est signalée par un
+    La « réflexion » des modèles qui raisonnent (Qwen, Gemma 4…) est signalée par un
     compteur, ou affichée avec --voir-reflexion."""
     corps = {
         "model": modele_chat(args),
