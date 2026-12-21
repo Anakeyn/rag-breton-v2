@@ -92,10 +92,29 @@ def fin_du_journal(chemin, n=15):
         return ""
 
 
+def alias_attendu(nom):
+    """Nom sous lequel la configuration fait annoncer le modèle (option --alias
+    de options_chat ou options_embedding), ou None s'il n'y en a pas."""
+    options = list(reglage(f"llama_cpp.options_{nom}") or [])
+    if "--alias" in options and options.index("--alias") + 1 < len(options):
+        return options[options.index("--alias") + 1]
+    return None
+
+
 def demarrer(nom):
     deja = etat(nom)
     if deja:
-        print(f"{nom} : déjà lancé ({deja}) sur {reglage(f'serveurs.{nom}')}")
+        attendu, present = alias_attendu(nom), modele_annonce(nom)
+        if deja == "prêt" and attendu and attendu not in present.split(", "):
+            # un autre modèle occupe déjà le port : on ne le garde pas en silence,
+            # sinon les traductions partiraient vers ce modèle-là
+            print(f"{nom} : le port est déjà occupé par un AUTRE modèle ({present}),\n"
+                  f"  alors que la configuration demande « {attendu} ».\n"
+                  f"  Arrêtez-le d'abord : python3 demarrer_serveurs.py --arreter --seulement {nom}\n"
+                  f"  puis relancez cette commande.", file=sys.stderr)
+            return False
+        print(f"{nom} : déjà lancé ({deja}) sur {reglage(f'serveurs.{nom}')}"
+              + (f" ({present})" if deja == "prêt" else ""))
         return deja == "prêt" or attendre(nom, None, None)
     cmd = commande(nom)
     dossier = chemin_reglage("llama_cpp.journaux")
@@ -128,19 +147,43 @@ def attendre(nom, proc, journal):
     return False
 
 
+def arreter_par_port(nom):
+    """Arrête un llama-server lancé autrement que par ce script (autre terminal,
+    ancienne session) : on le retrouve par son port."""
+    port = urlparse(reglage(f"serveurs.{nom}")).port
+    r = subprocess.run(["pkill", "-f", f"llama-server.*--port {port}( |$)"])
+    if r.returncode == 0:
+        for _ in range(15):                 # attendre que le port se libère
+            if etat(nom) is None:
+                break
+            time.sleep(1)
+        print(f"{nom} : serveur arrêté (trouvé par son port {port})")
+    else:
+        print(f"{nom} : aucun serveur à arrêter")
+
+
 def arreter(nom):
     try:
         with open(fichier_pid(nom)) as f:
             pid = int(f.read())
     except (OSError, ValueError):
-        print(f"{nom} : aucun serveur lancé par ce script")
+        if etat(nom):
+            arreter_par_port(nom)           # il répond, mais n'a pas été lancé ici
+        else:
+            print(f"{nom} : aucun serveur lancé")
         return
     try:
         os.kill(pid, signal.SIGTERM)
+        for _ in range(15):                 # attendre que le port se libère
+            if etat(nom) is None:
+                break
+            time.sleep(1)
         print(f"{nom} : arrêté (processus {pid})")
     except ProcessLookupError:
         print(f"{nom} : déjà arrêté")
     os.remove(fichier_pid(nom))
+    if etat(nom):                           # un autre serveur répond encore sur ce port
+        arreter_par_port(nom)
 
 
 def main():
