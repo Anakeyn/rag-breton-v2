@@ -188,6 +188,14 @@ d'un corpus. Sers-t'en pour le vocabulaire et les tournures, en particulier \
 pour un mot que le mot à mot laisse inconnu : ne les traduis pas et n'en \
 recopie pas le contenu dans ta traduction."""
 
+# ajoutée à la légende avec --brouillon (commence par une espace)
+legende_brouillon = """ Chaque document a aussi une « Traduction neuronale », \
+faite par un petit modèle spécialisé dans le breton : souvent naturelle, elle \
+aide pour la tournure et pour les mots que le mot à mot laisse inconnus, mais \
+elle peut oublier, changer ou inventer un mot. Ne la recopie pas sans la \
+comparer au mot à mot : en cas de désaccord, le mot à mot et les notes \
+l'emportent."""
+
 # question par défaut de la commande demande
 question_defaut = "Traduis ces phrases."
 

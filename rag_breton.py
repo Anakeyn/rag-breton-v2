@@ -253,6 +253,19 @@ def developper_abreviation(mot):
 MODES = ("habituel", "mixte", "direct", "m2m100")
 
 
+def ajouter_brouillons(phrases):
+    """--brouillon : chaque phrase est d'abord traduite par le modèle m2m100
+    (Grobol) ; le modèle de chat verra cette traduction parmi ses aides."""
+    print(f"(brouillon : {modele_m2m100()}, {len(phrases)} phrase(s)…)",
+          file=sys.stderr, flush=True)
+    for r, (p, texte) in enumerate(zip(phrases, traduire_m2m100([p["br"] for p in phrases])),
+                                   start=1):
+        p["brouillon"] = texte
+        if r % 8 == 0 or r == len(phrases):
+            print(f"\r(brouillon : {r}/{len(phrases)})", end="", file=sys.stderr, flush=True)
+    print(file=sys.stderr)
+
+
 def phrases_m2m100(phrases, args, automorf, t0):
     """Mode m2m100 : analyse d'Apertium pour le lecteur, traduction par un petit
     modèle de traduction (Grobol), qui ne voit que la phrase source."""
@@ -354,6 +367,13 @@ def cmd_phrase(args, automorf):
         args.explique, args.sans_gloses = True, False
         if args.exemples is None:
             args.exemples = 2
+    if args.brouillon and args.direct:
+        print("(mode direct : --brouillon est sans effet)", file=sys.stderr)
+    elif args.brouillon and not args.sans_llm:
+        verifier_serveur(args)          # avant le brouillon, long sur un grand texte
+        t_brouillon = time.monotonic()
+        ajouter_brouillons(phrases)
+        print(f"(brouillon fait en {duree(time.monotonic() - t_brouillon)})", file=sys.stderr)
     t_aides = time.monotonic()
     documents, analyses = construire(phrases, list(range(len(phrases))), args, automorf)
     t_aides = time.monotonic() - t_aides
@@ -365,6 +385,8 @@ def cmd_phrase(args, automorf):
             print("  " + ligne)
         if not args.direct:
             print(f"  Mot à mot : {a['mot_a_mot']}")
+        if p.get("brouillon"):
+            print(f"  Brouillon : {p['brouillon']}")
     if args.voir_contexte:
         print("\n=== Contexte envoyé au modèle ===")
         print(documents)
@@ -557,6 +579,9 @@ def main():
     p.add_argument("--mixte", action="store_true", help="raccourci de --mode mixte")
     p.add_argument("--grobol", action="store_true",
                    help="raccourci de --mode m2m100 : rapide, sans llama-server")
+    p.add_argument("--brouillon", action="store_true",
+                   help="à l'essai : le modèle de chat reçoit en plus la traduction du "
+                        "modèle m2m100 (Grobol), en mode mixte ou habituel")
     p.add_argument("--direct", action="store_true",
                    help="raccourci de --mode direct (mode obligé sans section [apertium] "
                         "dans la configuration)")
