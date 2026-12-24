@@ -275,6 +275,21 @@ Qwen3.6-35B-A3B replaced Gemma 4 26B A4B as the default model after a comparison
 
 Qwen is better at guessing words that Apertium does not know, especially dialectal forms. It generates a little more slowly than Gemma, but reads the context faster in batches: on running text, it finishes sooner. Measured on the tested configuration (2017 laptop, 4 GB card). The detailed evaluations are in [evaluation/](evaluation/) (in French).
 
+Here are all the models tried on extracts 8 to 14 of *Kontañ kaoz* (336 lines never used for tuning), along with other translators. The "rag-breton" rows are in mixed mode, with `--par-lots 5 --memoire`:
+
+| Tool | chrF | 95% interval | BLEU | COMET |
+|---|---|---|---|---|
+| Office public (online) | 66.7 | 65.2 – 68.3 | 44.0 | 81.8 |
+| rag-breton, Qwen3.6-35B-A3B | 63.5 | 62.0 – 65.0 | 37.7 | 81.9 |
+| rag-breton, Gemma 4 26B A4B | 60.0 | 58.5 – 61.5 | 33.5 | 77.0 |
+| rag-breton, Qwen3.5-9B | 59.7 | 58.1 – 61.2 | 32.9 | 78.1 |
+| rag-breton, Qwen3.5-4B | 56.4 | 54.8 – 57.9 | 29.4 | 75.7 |
+| Loïc Grobol, `--grobol` | 55.7 | 53.9 – 57.3 | 31.1 | 73.1 |
+| Kellag | 52.9 | 51.4 – 54.5 | 28.5 | 72.8 |
+| Apertium alone | 49.4 | 48.1 – 50.7 | 18.8 | 59.2 |
+
+chrF and BLEU measure similarity to the human translation, COMET rather the meaning. Qwen3.6-35B-A3B is the best local choice: it is on a par with the Office public for meaning, and slightly behind for wording. Qwen3.5-9B is roughly on a par with Gemma 4. Qwen3.5-4B and Loïc Grobol's model are too close to be told apart in chrF.
+
 ## Direct mode, without Apertium
 
 The `phrase` command has two modes:
@@ -317,7 +332,9 @@ The first run downloads the model (about 2 GB); after that, everything works off
 | rag-breton with Qwen3.5-4B | 321 s |
 | Grobol | 7.5 s |
 
-Two sentences only give an order of magnitude. When the machine allows it, mixed mode with Qwen3.6-35B-A3B remains preferable. Loïc Grobol's model was trained on ARBRES sentences, among others: do not evaluate it on that corpus.
+Two sentences only give an order of magnitude. On the tested configuration (Acer Aspire 7, running on the CPU), the 336 lines of extracts 8 to 14 took 10 min 45 s, or 1.9 s per line, including the Apertium analysis.
+
+On a small machine, it is therefore the recommended mode for plain translation: its quality is close to that of Qwen3.5-4B (see "Choice of model"). A chat model is still needed to take your personal dictionaries and the translation memory examples into account. When the machine allows it, mixed mode with Qwen3.6-35B-A3B remains preferable. Loïc Grobol's model was trained on ARBRES sentences, among others: do not evaluate it on that corpus.
 
 ## Code organisation
 

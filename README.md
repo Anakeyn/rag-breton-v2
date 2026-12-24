@@ -269,6 +269,21 @@ Qwen3.6-35B-A3B a remplacé Gemma 4 26B A4B comme modèle par défaut après une
 
 Qwen devine mieux les mots qu'Apertium ne connaît pas, en particulier les formes dialectales. Il génère un peu plus lentement que Gemma, mais lit plus vite le contexte en lots : sur un texte suivi, il termine plus tôt. Mesures faites sur la configuration testée (portable de 2017, carte de 4 Go). Le détail des évaluations est dans [evaluation/](evaluation/).
 
+Voici tous les modèles essayés sur les extraits 8 à 14 de *Kontañ kaoz* (336 lignes jamais utilisées pour les réglages), avec les traducteurs voisins. Les lignes « rag-breton » sont en mode mixte, avec `--par-lots 5 --memoire` :
+
+| Outil | chrF | Intervalle à 95 % | BLEU | COMET |
+|---|---|---|---|---|
+| Office public (en ligne) | 66,7 | 65,2 – 68,3 | 44,0 | 81,8 |
+| rag-breton, Qwen3.6-35B-A3B | 63,5 | 62,0 – 65,0 | 37,7 | 81,9 |
+| rag-breton, Gemma 4 26B A4B | 60,0 | 58,5 – 61,5 | 33,5 | 77,0 |
+| rag-breton, Qwen3.5-9B | 59,7 | 58,1 – 61,2 | 32,9 | 78,1 |
+| rag-breton, Qwen3.5-4B | 56,4 | 54,8 – 57,9 | 29,4 | 75,7 |
+| Loïc Grobol, `--grobol` | 55,7 | 53,9 – 57,3 | 31,1 | 73,1 |
+| Kellag | 52,9 | 51,4 – 54,5 | 28,5 | 72,8 |
+| Apertium seul | 49,4 | 48,1 – 50,7 | 18,8 | 59,2 |
+
+chrF et BLEU mesurent la ressemblance avec la traduction humaine, COMET plutôt le sens. Qwen3.6-35B-A3B est le meilleur choix local : il est au niveau de l'Office public pour le sens, et un peu derrière pour la formulation. Qwen3.5-9B fait à peu près jeu égal avec Gemma 4. Qwen3.5-4B et le modèle de Loïc Grobol sont trop proches pour être départagés en chrF.
+
 ## Mode direct, sans Apertium
 
 La commande `phrase` a deux modes :
@@ -311,7 +326,9 @@ Le premier lancement télécharge le modèle (environ 2 Go) ; ensuite, tout se f
 | rag-breton avec Qwen3.5-4B | 321 s |
 | Grobol | 7,5 s |
 
-Deux phrases ne donnent qu'un ordre de grandeur. Quand la machine le permet, le mode mixte avec Qwen3.6-35B-A3B reste préférable. Le modèle de Loïc Grobol a été entraîné entre autres sur les phrases d'ARBRES : ne l'évaluez pas sur ce corpus.
+Deux phrases ne donnent qu'un ordre de grandeur. Sur la configuration testée (Acer Aspire 7, calcul sur le processeur), les 336 lignes des extraits 8 à 14 ont demandé 10 min 45 s, soit 1,9 s par ligne, analyse d'Apertium comprise.
+
+Sur une petite machine, c'est donc le mode conseillé pour simplement traduire : sa qualité est proche de celle de Qwen3.5-4B (voir « Choix du modèle »). Un modèle de chat reste nécessaire pour tenir compte de vos dictionnaires personnels et des exemples de la mémoire de traduction. Quand la machine le permet, le mode mixte avec Qwen3.6-35B-A3B reste préférable. Le modèle de Loïc Grobol a été entraîné entre autres sur les phrases d'ARBRES : ne l'évaluez pas sur ce corpus.
 
 ## Organisation du code
 
