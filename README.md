@@ -121,7 +121,7 @@ python3 rag_breton.py phrase "$(cat lecon.txt)" --par-lots 5 --sortie lecon.html
 | `--commune Douarnenez` | commune dont parle le texte, pour choisir entre des lieux homonymes |
 | `--complements`, `--variantes` | autres dictionnaires personnels que ceux du dépôt |
 | `--grobol` | traduit avec le petit modèle de Loïc Grobol, sans modèle de chat (voir « Mode m2m100 ») |
-| `--brouillon` | donne aussi au modèle de chat la traduction de Loïc Grobol : meilleure traduction, un peu plus lente |
+| `--brouillon` | donne aussi au modèle de chat la traduction de Loïc Grobol : formulation plus proche d'une traduction humaine, un peu plus lent |
 | `--serveur <URL>` | autre serveur de chat compatible OpenAI (par défaut celui de `breton.toml`) |
 
 Une fiche HTML déjà faite se convertit en Excel sans relancer la traduction : `python3 rag_breton.py fiche lecon.html lecon.xlsx`.
@@ -341,13 +341,13 @@ python3 rag_breton.py phrase "$(cat texte.txt)" --par-lots 5 --memoire --brouill
 
 Résultats avec Qwen3.6-35B-A3B, `--par-lots 5 --memoire`, sur les extraits 8 à 14 de *Kontañ kaoz* (336 lignes jamais utilisées pour les réglages) :
 
-| | chrF | BLEU |
-|---|---|---|
-| Sans brouillon | 63,3 | 37,6 |
-| **Avec brouillon** | **64,9** | **40,2** |
-| Office public (en ligne) | 66,7 | 44,0 |
+| | chrF | BLEU | COMET | Cosinus bge-m3 |
+|---|---|---|---|---|
+| Sans brouillon | 63,3 | 37,6 | 82,0 | 91,7 |
+| **Avec brouillon** | **64,9** | **40,2** | 82,2 | 91,8 |
+| Office public (en ligne) | 66,7 | 44,0 | 81,8 | 91,6 |
 
-Le gain est significatif sur les deux mesures (test apparié de sacrebleu, p = 0,001). Il reste 1,8 point de chrF d'écart avec l'Office public. Les passages « sans » et « avec » ont été faits à la suite, avec le même code ; c'est pourquoi le score sans brouillon diffère un peu de celui de la section « Choix du modèle » (63,5).
+Le brouillon améliore la formulation : le gain est significatif en chrF et en BLEU (test apparié de sacrebleu, p = 0,001). Il ne change pas le sens de façon mesurable : en COMET et en cosinus, les trois lignes sont à égalité, avec des intervalles qui se recouvrent presque entièrement. Il reste 1,8 point de chrF d'écart avec l'Office public. Les passages « sans » et « avec » ont été faits à la suite, avec le même code ; c'est pourquoi le score sans brouillon diffère un peu de celui de la section « Choix du modèle » (63,5).
 
 Cette aide demande l'environnement `~/venv-grobol` décrit plus haut, et ajoute environ 2 secondes par phrase sur la configuration testée, sans compter un contexte un peu plus long pour Qwen. Elle est donc désactivée par défaut. Pour l'activer partout, y compris dans l'interface web, écrivez `brouillon = true` dans la section `[traduction]` de `breton.toml` ; `--sans-brouillon` la désactive pour une commande.
 

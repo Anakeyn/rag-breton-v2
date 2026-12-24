@@ -583,8 +583,8 @@ def main():
     p.add_argument("--brouillon", action="store_true",
                    default=reglage("traduction.brouillon", False),
                    help="le modèle de chat reçoit en plus la traduction du modèle m2m100 "
-                        "(Grobol), en mode mixte ou habituel : meilleure traduction, un peu "
-                        "plus lente (défaut : [traduction] brouillon de la configuration)")
+                        "(Grobol), en mode mixte ou habituel : meilleure formulation, un peu "
+                        "plus lent (défaut : [traduction] brouillon de la configuration)")
     p.add_argument("--sans-brouillon", dest="brouillon", action="store_false",
                    default=argparse.SUPPRESS,
                    help="sans cette aide, même si la configuration la demande")
