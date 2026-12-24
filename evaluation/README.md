@@ -88,6 +88,8 @@ git clone --depth 1 --filter=blob:none --sparse https://github.com/Autogramm/Bre
 
 ## Résultats (décembre 2026)
 
+**Les résultats de la V2 sont réunis dans [resultats.md](resultats.md).** Ceux qui suivent concernent la première version, avec Gemma 4.
+
 chrF et BLEU calculés avec sacrebleu ; COMET (wmt22-comet-da) et cosinus bge-m3 calculés avec `scores_sens.py` ; tous de 0 à 100.
 
 *Kontañ kaoz* (171 lignes) :

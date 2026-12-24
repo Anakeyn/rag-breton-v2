@@ -274,7 +274,7 @@ Qwen3.6-35B-A3B replaced Gemma 4 26B A4B as the default model after a comparison
 | | BLEU | 35.0 | **41.6** |
 | | duration | 25 min 46 s | **18 min 06 s** |
 
-Qwen is better at guessing words that Apertium does not know, especially dialectal forms. It generates a little more slowly than Gemma, but reads the context faster in batches: on running text, it finishes sooner. Measured on the tested configuration (2017 laptop, 4 GB card). The detailed evaluations are in [evaluation/](evaluation/) (in French).
+Qwen is better at guessing words that Apertium does not know, especially dialectal forms. It generates a little more slowly than Gemma, but reads the context faster in batches: on running text, it finishes sooner. Measured on the tested configuration (2017 laptop, 4 GB card). All measurements are in [evaluation/resultats.md](evaluation/resultats.md) (in French).
 
 Here are all the models tried on extracts 8 to 14 of *Kontañ kaoz* (336 lines never used for tuning), along with other translators. The "rag-breton" rows are in mixed mode, with `--par-lots 5 --memoire`:
 
