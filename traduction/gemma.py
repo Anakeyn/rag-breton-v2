@@ -122,20 +122,20 @@ def contexte(phrases, indices, args, automorf, debut=1):
                 bloc += f"\n    Traduction du corpus : {phrases[i]['fr']}"
             if t:
                 bloc += f"\n    Traduction automatique : {t}"
-            if phrases[i].get("brouillon"):         # --brouillon : traduction du modèle m2m100
-                bloc += f"\n    Traduction neuronale : {phrases[i]['brouillon']}"
+            if phrases[i].get("grobol"):         # --avec-grobol : traduction du modèle m2m100
+                bloc += f"\n    Traduction neuronale : {phrases[i]['grobol']}"
             if g["notes"]:
                 bloc += "\n    Notes : " + " ".join(g["notes"])
             if memoire:
                 bloc += memoire[r - debut]
             blocs.append(bloc)
         legende = (consigne("legende_mixte" if mixte else "legende_mot_a_mot")
-                   + (consigne("legende_brouillon")
-                      if any(phrases[i].get("brouillon") for i in indices) else "")
+                   + (consigne("legende_grobol")
+                      if any(phrases[i].get("grobol") for i in indices) else "")
                    + (consigne("legende_memoire_mixte" if mixte else "legende_memoire")
                       if memoire else ""))
         if getattr(args, "mesurer_contexte", False):
-            parts = {"phrases + mot à mot": 0, "traduction auto": 0, "brouillon": 0,
+            parts = {"phrases + mot à mot": 0, "traduction auto": 0, "grobol": 0,
                      "notes": 0, "exemples": 0}
             for b in blocs:
                 for l in b.split("\n"):
@@ -143,7 +143,7 @@ def contexte(phrases, indices, args, automorf, debut=1):
                     if s.startswith("Traduction automatique"):
                         parts["traduction auto"] += len(l)
                     elif s.startswith("Traduction neuronale"):
-                        parts["brouillon"] += len(l)
+                        parts["grobol"] += len(l)
                     elif s.startswith("Notes"):
                         parts["notes"] += len(l)
                     elif (s.startswith("Exemple") or s.startswith("- ")

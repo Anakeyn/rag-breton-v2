@@ -119,9 +119,9 @@ phrases_precedentes = 2
 # extraits 8 à 14 de Kontañ kaoz, contre 55,7 en "habituel", mot à mot + notes
 # seulement, et 47,2 en "direct", phrase + exemples, sans Apertium)
 mode = "mixte"
-# brouillon : le modèle de chat reçoit aussi la traduction du modèle m2m100
-# (--brouillon) ; demande l'environnement de la section [m2m100]
-brouillon = false
+# avec_grobol : le modèle de chat reçoit aussi la traduction du modèle m2m100
+# (--avec-grobol) ; demande l'environnement de la section [m2m100]
+avec_grobol = false
 
 
 # Mode m2m100 (--grobol) : un petit modèle de traduction à la place du modèle de
@@ -191,8 +191,8 @@ d'un corpus. Sers-t'en pour le vocabulaire et les tournures, en particulier \
 pour un mot que le mot à mot laisse inconnu : ne les traduis pas et n'en \
 recopie pas le contenu dans ta traduction."""
 
-# ajoutée à la légende avec --brouillon (commence par une espace)
-legende_brouillon = """ Chaque document a aussi une « Traduction neuronale », \
+# ajoutée à la légende avec --avec-grobol (commence par une espace)
+legende_grobol = """ Chaque document a aussi une « Traduction neuronale », \
 faite par un petit modèle spécialisé dans le breton : souvent naturelle, elle \
 aide pour la tournure et pour les mots que le mot à mot laisse inconnus, mais \
 elle peut oublier, changer ou inventer un mot. Ne la recopie pas sans la \

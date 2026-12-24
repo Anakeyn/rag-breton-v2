@@ -51,7 +51,7 @@ class Demande(BaseModel):
     grobol: bool = False
     memoire: bool = False
     exemples: int = 2
-    brouillon: bool = False
+    avec_grobol: bool = False
 
 
 async def lire(flux, nom, file):
@@ -99,7 +99,7 @@ async def lancer(d: Demande):
     elif d.par_lots > 0:
         commande += ["--par-lots", str(d.par_lots)]
     if not d.sans_llm and not d.grobol:
-        commande.append("--brouillon" if d.brouillon else "--sans-brouillon")
+        commande.append("--avec-grobol" if d.avec_grobol else "--sans-grobol")
     if d.memoire and not d.grobol:
         commande += ["--memoire", "--exemples", str(d.exemples)]
     commande += ["--sortie", os.path.join(dossier, "fiche.html"), os.path.join(dossier, "fiche.xlsx")]
@@ -145,8 +145,8 @@ async def fiche(tid: str, nom: str):
 @app.get("/", response_class=HTMLResponse)
 async def page():
     source, cible = reglage("langues.nom_source"), reglage("langues.nom_cible")
-    brouillon = " checked" if reglage("traduction.brouillon", False) else ""
-    return (PAGE.replace("{{brouillon}}", brouillon)
+    avec_grobol = " checked" if reglage("traduction.avec_grobol", False) else ""
+    return (PAGE.replace("{{avec_grobol}}", avec_grobol)
                 .replace("{{source}}", html.escape(source))
                 .replace("{{Source}}", html.escape(source[:1].upper() + source[1:]))
                 .replace("{{cible}}", html.escape(cible)))
@@ -211,7 +211,7 @@ PAGE = r"""<!DOCTYPE html>
       <label id="lab-lots">taille <input type="number" id="lots" value="5" min="1" max="50"></label>
       <label><input type="checkbox" id="memoire"> mémoire (corpus traduit)</label>
       <label id="lab-ex" hidden>exemples <input type="number" id="exemples" value="2" min="1" max="5"></label>
-      <label><input type="checkbox" id="brouillon"{{brouillon}}> brouillon Grobol</label>
+      <label><input type="checkbox" id="avec_grobol"{{avec_grobol}}> avec l'aide de Grobol</label>
       <span style="flex:1"></span>
       <button id="arreter" class="second" disabled>Arrêter</button>
       <button id="traduire">Traduire</button>
@@ -280,7 +280,7 @@ $("traduire").onclick = async () => {
     texte: $("texte").value,
     par_lots: mode === "lots" ? parseInt($("lots").value) || 5 : 0,
     une_par_une: mode === "une", sans_llm: mode === "sansllm", grobol: mode === "grobol",
-    memoire: $("memoire").checked, brouillon: $("brouillon").checked, exemples: parseInt($("exemples").value) || 2,
+    memoire: $("memoire").checked, avec_grobol: $("avec_grobol").checked, exemples: parseInt($("exemples").value) || 2,
   };
   const r = await fetch("/lancer", {method: "POST", headers: {"Content-Type": "application/json"},
                                     body: JSON.stringify(corps)});

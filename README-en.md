@@ -127,7 +127,7 @@ python3 rag_breton.py phrase "$(cat lesson.txt)" --par-lots 5 --sortie lesson.ht
 | `--commune Douarnenez` | the town the text is about, to choose between places with the same name |
 | `--complements`, `--variantes` | other personal dictionaries than those of the repository |
 | `--grobol` | translates with Loïc Grobol's small model, without a chat model (see "m2m100 mode") |
-| `--brouillon` | also gives the chat model Loïc Grobol's translation: wording closer to a human translation, slightly slower |
+| `--avec-grobol` | also gives the chat model Loïc Grobol's translation: wording closer to a human translation, slightly slower |
 | `--serveur <URL>` | another OpenAI-compatible chat server (default: the one in `breton.toml`) |
 
 An existing HTML review sheet can be converted to Excel without translating again: `python3 rag_breton.py fiche lesson.html lesson.xlsx`.
@@ -337,25 +337,25 @@ Two sentences only give an order of magnitude. On the tested configuration (Acer
 
 On a small machine, it is therefore the recommended mode for plain translation: its quality is close to that of Qwen3.5-4B (see "Choice of model"). A chat model is still needed to take your personal dictionaries and the translation memory examples into account. When the machine allows it, mixed mode with Qwen3.6-35B-A3B remains preferable. Loïc Grobol's model was trained on ARBRES sentences, among others: do not evaluate it on that corpus.
 
-### Draft: Grobol helps Qwen
+### Qwen with Grobol's help
 
-With `--brouillon`, Loïc Grobol's model first translates the text, then Qwen receives its translation among the other aids. The prompt (`legende_brouillon`) tells it to use this draft for phrasing and unknown words, but to follow the word-for-word gloss and the notes in case of disagreement.
+With `--avec-grobol`, Loïc Grobol's model first translates the text, then Qwen receives its translation among the other aids. The prompt (`legende_grobol`) tells it to use it for phrasing and unknown words, but to follow the word-for-word gloss and the notes in case of disagreement.
 
 ```bash
-python3 rag_breton.py phrase "$(cat texte.txt)" --par-lots 5 --memoire --brouillon
+python3 rag_breton.py phrase "$(cat texte.txt)" --par-lots 5 --memoire --avec-grobol
 ```
 
 Results with Qwen3.6-35B-A3B, `--par-lots 5 --memoire`, on extracts 8 to 14 of *Kontañ kaoz* (336 lines never used for tuning):
 
 | | chrF | BLEU | COMET | bge-m3 cosine |
 |---|---|---|---|---|
-| Without draft | 63.3 | 37.6 | 82.0 | 91.7 |
-| **With draft** | **64.9** | **40.2** | 82.2 | 91.8 |
+| Qwen without Grobol | 63.3 | 37.6 | 82.0 | 91.7 |
+| **Qwen with Grobol** | **64.9** | **40.2** | 82.2 | 91.8 |
 | Office public (online) | 66.7 | 44.0 | 81.8 | 91.6 |
 
-The draft improves the wording: the gain is significant in chrF and BLEU (sacrebleu paired test, p = 0.001). It does not measurably change the meaning: in COMET and cosine, the three rows are tied, with almost entirely overlapping intervals. The Office public remains 1.8 chrF points ahead. The runs without and with the draft were made one after the other with the same code, which is why the score without the draft differs slightly from the one in "Choice of model" (63.5).
+Grobol's help improves the wording: the gain is significant in chrF and BLEU (sacrebleu paired test, p = 0.001). It does not measurably change the meaning: in COMET and cosine, the three rows are tied, with almost entirely overlapping intervals. The Office public remains 1.8 chrF points ahead. The runs without and with Grobol were made one after the other with the same code, which is why the score without Grobol differs slightly from the one in "Choice of model" (63.5).
 
-This aid requires the `~/venv-grobol` environment described above, and adds about 2 seconds per sentence on the tested configuration, plus a slightly longer context for Qwen. It is therefore off by default. To enable it everywhere, including in the web interface, write `brouillon = true` in the `[traduction]` section of `breton.toml`; `--sans-brouillon` turns it off for one command.
+This aid requires the `~/venv-grobol` environment described above, and adds about 2 seconds per sentence on the tested configuration, plus a slightly longer context for Qwen. It is therefore off by default. To enable it everywhere, including in the web interface, write `avec_grobol = true` in the `[traduction]` section of `breton.toml`; `--sans-grobol` turns it off for one command.
 
 ## Code organisation
 

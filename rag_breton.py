@@ -253,17 +253,17 @@ def developper_abreviation(mot):
 MODES = ("habituel", "mixte", "direct", "m2m100")
 
 
-def ajouter_brouillons(phrases):
-    """--brouillon : chaque phrase est d'abord traduite par le modèle m2m100
+def ajouter_grobol(phrases):
+    """--avec-grobol : chaque phrase est d'abord traduite par le modèle m2m100
     (Grobol) ; le modèle de chat verra cette traduction parmi ses aides."""
-    print(f"(brouillon : {modele_m2m100()}, {len(phrases)} phrase(s)…)",
+    print(f"(aide de Grobol : {modele_m2m100()}, {len(phrases)} phrase(s)…)",
           file=sys.stderr, flush=True)
     # le générateur en premier : zip va ainsi jusqu'à la fin normale de l'ouvrier
     for r, (texte, p) in enumerate(zip(traduire_m2m100([p["br"] for p in phrases]), phrases),
                                    start=1):
-        p["brouillon"] = texte
+        p["grobol"] = texte
         if r % 8 == 0 or r == len(phrases):
-            print(f"\r(brouillon : {r}/{len(phrases)})", end="", file=sys.stderr, flush=True)
+            print(f"\r(aide de Grobol : {r}/{len(phrases)})", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
 
 
@@ -368,13 +368,13 @@ def cmd_phrase(args, automorf):
         args.explique, args.sans_gloses = True, False
         if args.exemples is None:
             args.exemples = 2
-    if args.brouillon and args.direct:
-        print("(mode direct : --brouillon est sans effet)", file=sys.stderr)
-    elif args.brouillon and not args.sans_llm:
-        verifier_serveur(args)          # avant le brouillon, long sur un grand texte
-        t_brouillon = time.monotonic()
-        ajouter_brouillons(phrases)
-        print(f"(brouillon fait en {duree(time.monotonic() - t_brouillon)})", file=sys.stderr)
+    if args.avec_grobol and args.direct:
+        print("(mode direct : --avec-grobol est sans effet)", file=sys.stderr)
+    elif args.avec_grobol and not args.sans_llm:
+        verifier_serveur(args)          # avant Grobol, long sur un grand texte
+        t_grobol = time.monotonic()
+        ajouter_grobol(phrases)
+        print(f"(aide de Grobol prête en {duree(time.monotonic() - t_grobol)})", file=sys.stderr)
     t_aides = time.monotonic()
     documents, analyses = construire(phrases, list(range(len(phrases))), args, automorf)
     t_aides = time.monotonic() - t_aides
@@ -386,8 +386,8 @@ def cmd_phrase(args, automorf):
             print("  " + ligne)
         if not args.direct:
             print(f"  Mot à mot : {a['mot_a_mot']}")
-        if p.get("brouillon"):
-            print(f"  Brouillon : {p['brouillon']}")
+        if p.get("grobol"):
+            print(f"  Grobol : {p['grobol']}")
     if args.voir_contexte:
         print("\n=== Contexte envoyé au modèle ===")
         print(documents)
@@ -580,12 +580,12 @@ def main():
     p.add_argument("--mixte", action="store_true", help="raccourci de --mode mixte")
     p.add_argument("--grobol", action="store_true",
                    help="raccourci de --mode m2m100 : rapide, sans llama-server")
-    p.add_argument("--brouillon", action="store_true",
-                   default=reglage("traduction.brouillon", False),
+    p.add_argument("--avec-grobol", action="store_true",
+                   default=reglage("traduction.avec_grobol", False),
                    help="le modèle de chat reçoit en plus la traduction du modèle m2m100 "
                         "(Grobol), en mode mixte ou habituel : meilleure formulation, un peu "
-                        "plus lent (défaut : [traduction] brouillon de la configuration)")
-    p.add_argument("--sans-brouillon", dest="brouillon", action="store_false",
+                        "plus lent (défaut : [traduction] avec_grobol de la configuration)")
+    p.add_argument("--sans-grobol", dest="avec_grobol", action="store_false",
                    default=argparse.SUPPRESS,
                    help="sans cette aide, même si la configuration la demande")
     p.add_argument("--direct", action="store_true",
