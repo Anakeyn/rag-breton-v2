@@ -126,6 +126,7 @@ python3 rag_breton.py phrase "$(cat lesson.txt)" --par-lots 5 --sortie lesson.ht
 | `--toponymes file.tsv` | Breton place names with their French names (see "Data") |
 | `--commune Douarnenez` | the town the text is about, to choose between places with the same name |
 | `--complements`, `--variantes` | other personal dictionaries than those of the repository |
+| `--grobol` | translates with Loïc Grobol's small model, without a chat model (see "m2m100 mode") |
 | `--serveur <URL>` | another OpenAI-compatible chat server (default: the one in `breton.toml`) |
 
 An existing HTML review sheet can be converted to Excel without translating again: `python3 rag_breton.py fiche lesson.html lesson.xlsx`.
@@ -289,6 +290,35 @@ Direct mode is mandatory when the configuration has no `[apertium]` section: thi
 python3 rag_breton.py phrase "$(cat texte.txt)" --par-lots 5 --direct
 ```
 
+## m2m100 mode: Loïc Grobol's model, for small machines
+
+With `--grobol` (or `--mode m2m100`), the translation is done by [m2m100_418M_br_fr](https://huggingface.co/lgrobol/m2m100_418M_br_fr), a small translation model by Loïc Grobol, under the MIT licence. It needs neither llama-server, nor the index, nor bge-m3. Apertium still provides the analysis and the word-for-word gloss, on screen and in the review sheet, but the model does not see them: it only receives the Breton sentence. The grammar rules and `complements.tsv` therefore do not improve its translation.
+
+This model requires PyTorch, to be installed in a separate environment:
+
+```bash
+python3 -m venv ~/venv-grobol
+~/venv-grobol/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+~/venv-grobol/bin/pip install transformers sentencepiece
+```
+
+Then, from the usual environment (`venv-rag-v2`):
+
+```bash
+python3 rag_breton.py phrase "$(cat texte.txt)" --grobol --sortie fiche.html
+```
+
+The first run downloads the model (about 2 GB); after that, everything works offline. The settings are in the `[m2m100]` section of `breton.toml`: model, Python environment, number of sentences translated together. To make it the default mode, write `mode = "m2m100"` in the `[traduction]` section. In the web interface, choose "Grobol" in the list of modes; in that case, run `python3 interface_web.py` directly, because `demarrerWeb.sh` also starts the chat model.
+
+**When to use it?** On a Lenovo G700 (2-core Celeron 1000M, no AVX2, 8 GB of memory), we measured, for two short sentences:
+
+| | Time per sentence |
+|---|---|
+| rag-breton with Qwen3.5-4B | 321 s |
+| Grobol | 7.5 s |
+
+Two sentences only give an order of magnitude. When the machine allows it, mixed mode with Qwen3.6-35B-A3B remains preferable. Loïc Grobol's model was trained on ARBRES sentences, among others: do not evaluate it on that corpus.
+
 ## Code organisation
 
 ```
@@ -333,7 +363,7 @@ We compared several of these tools on two test sets: the scripts and results are
 
 Code and personal dictionaries: **GPL-3.0-or-later**, © 2026 Anakeyn – Pierre Rouarch. See [LICENSE](LICENSE).
 
-Apertium and apertium-br-fr (GPL 2), llama.cpp (MIT), Qwen3.6 and Gemma 4 (Apache 2.0) and bge-m3 (MIT) are dependencies installed separately, under their own licences. Files derived from the Office's data (`korpus_oplb.tsv`, `toponymes.tsv`) remain under the ODbL licence.
+Apertium and apertium-br-fr (GPL 2), llama.cpp (MIT), Qwen3.6 and Gemma 4 (Apache 2.0), bge-m3 (MIT) and Loïc Grobol's m2m100_418M_br_fr (MIT) are dependencies installed separately, under their own licences. Files derived from the Office's data (`korpus_oplb.tsv`, `toponymes.tsv`) remain under the ODbL licence.
 
 ## Sources and citations
 

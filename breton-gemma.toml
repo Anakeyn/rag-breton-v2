@@ -114,6 +114,16 @@ phrases_precedentes = 2
 mode = "mixte"
 
 
+# Mode m2m100 (--grobol) : un petit modèle de traduction à la place du modèle de
+# chat. Voir « Mode m2m100 » dans le README.
+[m2m100]
+modele = "lgrobol/m2m100_418M_br_fr"       # Loïc Grobol, licence MIT
+# Python de l'environnement où sont torch et transformers ;
+# "" = l'environnement de rag_breton.py
+python = "~/venv-grobol/bin/python3"
+lot = 8                                    # phrases traduites ensemble
+
+
 # Corrections du texte saisi, avant l'analyse (commande phrase)
 [pretraitement]
 # abréviations faites de lettres isolées, développées (Apertium ne les connaît pas)

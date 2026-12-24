@@ -49,6 +49,7 @@ Commandes :
   python3 rag_breton.py phrase "$(cat lecon.txt)" --par-lots 5 --memoire   # + exemples traduits du corpus
                                                     # tableau Excel seul (aussi : --sortie lecon.html lecon.xlsx)
   python3 rag_breton.py fiche lecon.html lecon.xlsx  # convertit une fiche HTML déjà faite
+  python3 rag_breton.py phrase "$(cat lecon.txt)" --grobol   # modèle de Loïc Grobol, sans llama-server
   python3 rag_breton.py demande "…" --sans-gloses     # sans l'aide d'Apertium
 
 Aide à la compréhension (commande demande) : pour chaque phrase retrouvée,
@@ -91,6 +92,8 @@ Organisation du code :
   traduction/    à chaque utilisation (rag_breton.py : mot, cherche, demande, phrase, fiche)
     recherche.py   BM25, recherche par le sens, fusion RRF
     gemma.py       contexte envoyé au modèle, serveur de chat, réponse, timing
+    m2m100.py      petit modèle de traduction (Grobol), à la place du modèle de chat
+    ouvrier_m2m100.py  son processus à part, dans l'environnement où est torch
     fiches.py      fiches de relecture HTML, Excel, TSV
 La préparation écrit l'index, la traduction ne fait que le lire ; commun/ ne
 dépend d'aucun des deux autres dossiers ; le moteur n'appelle le module de
@@ -134,6 +137,7 @@ from commun.textes import (
     charger_variantes,
     decouper_longue,
 )
+from traduction.m2m100 import modele_m2m100, traduire_m2m100
 from traduction.recherche import afficher, recherche_hybride
 
 
@@ -246,7 +250,44 @@ def developper_abreviation(mot):
     return mot
 
 
-MODES = ("habituel", "mixte", "direct")
+MODES = ("habituel", "mixte", "direct", "m2m100")
+
+
+def phrases_m2m100(phrases, args, automorf, t0):
+    """Mode m2m100 : analyse d'Apertium pour le lecteur, traduction par un petit
+    modèle de traduction (Grobol), qui ne voit que la phrase source."""
+    if args.memoire:
+        print("(mode m2m100 : --memoire est sans effet)", file=sys.stderr)
+    args.memoire, args.direct, args.mixte = False, False, False
+    args.explique, args.sans_gloses = True, False
+    t_aides = time.monotonic()
+    analyses = contexte(phrases, list(range(len(phrases))), args, automorf)[1] if automorf else None
+    t_aides = time.monotonic() - t_aides
+    if not analyses:
+        analyses = [{"lignes": "", "mot_a_mot": "", "notes": []} for _ in phrases]
+    print("=== Analyse grammaticale (Apertium, sans LLM) ===")
+    for r, (p, a) in enumerate(zip(phrases, analyses), start=1):
+        print(f"[{r}] {p['br']}")
+        if a["mot_a_mot"]:
+            for ligne in a["lignes"].split("\n"):
+                print("  " + ligne)
+            print(f"  Mot à mot : {a['mot_a_mot']}")
+    traductions = {}
+    if not args.sans_llm:
+        args.modele_chat = modele_m2m100()          # nom du modèle dans la fiche
+        print("\n=== Réponse du modèle ===", flush=True)
+        print(f"(modèle : {args.modele_chat})", file=sys.stderr, flush=True)
+        t_modele = time.monotonic()
+        for r, texte in enumerate(traduire_m2m100([p["br"] for p in phrases]), start=1):
+            traductions[r] = texte
+            print(f"[{r}] {texte}", flush=True)
+        t_modele = time.monotonic() - t_modele
+        print("\n=== Timing ===", file=sys.stderr)
+        print(f"  aides Apertium                   {duree(t_aides)}\n"
+              f"  chargement et traduction         {duree(t_modele)}\n"
+              f"  TOTAL                            {duree(time.monotonic() - t0)}", file=sys.stderr)
+    for chemin in args.sortie or []:
+        ecrire_fiche(chemin, phrases, analyses, traductions, args, time.monotonic() - t0)
 
 
 def cmd_phrase(args, automorf):
@@ -286,7 +327,8 @@ def cmd_phrase(args, automorf):
     if not phrases:
         sys.exit("Aucune phrase à analyser.")
     # mode : --mode, sinon --mixte / --direct, sinon [traduction] mode de la configuration
-    mode = args.mode or ("direct" if args.direct else "mixte" if args.mixte else None)
+    mode = args.mode or ("m2m100" if args.grobol else "direct" if args.direct
+                         else "mixte" if args.mixte else None)
     if mode is None:
         try:
             mode = reglage("traduction.mode")
@@ -294,6 +336,9 @@ def cmd_phrase(args, automorf):
             mode = "habituel"
     if mode not in MODES:
         sys.exit(f"Mode de traduction inconnu : {mode} (au choix : {', '.join(MODES)}).")
+    if mode == "m2m100":
+        phrases_m2m100(phrases, args, automorf, t0)
+        return
     if not automorf and mode != "direct":
         print(f"(Apertium absent : mode direct au lieu du mode {mode}, le modèle voit "
               "la phrase source et des exemples de l'index)", file=sys.stderr)
@@ -506,9 +551,12 @@ def main():
                         "ou en mode direct (défaut 4)")
     p.add_argument("--mode", choices=MODES, default=None,
                    help="habituel : mot à mot et notes ; mixte : la phrase source en plus ; "
-                        "direct : la phrase source et des exemples traduits, sans Apertium "
+                        "direct : la phrase source et des exemples traduits, sans Apertium ; "
+                        "m2m100 : petit modèle de traduction (Grobol), sans modèle de chat "
                         "(défaut : [traduction] mode de la configuration)")
     p.add_argument("--mixte", action="store_true", help="raccourci de --mode mixte")
+    p.add_argument("--grobol", action="store_true",
+                   help="raccourci de --mode m2m100 : rapide, sans llama-server")
     p.add_argument("--direct", action="store_true",
                    help="raccourci de --mode direct (mode obligé sans section [apertium] "
                         "dans la configuration)")

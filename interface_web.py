@@ -48,6 +48,7 @@ class Demande(BaseModel):
     par_lots: int = 5
     une_par_une: bool = False
     sans_llm: bool = False
+    grobol: bool = False
     memoire: bool = False
     exemples: int = 2
 
@@ -90,11 +91,13 @@ async def lancer(d: Demande):
     commande = [sys.executable, "-u", PROGRAMME, "phrase", d.texte]
     if d.sans_llm:
         commande.append("--sans-llm")
+    elif d.grobol:
+        commande.append("--grobol")
     elif d.une_par_une:
         commande.append("--une-par-une")
     elif d.par_lots > 0:
         commande += ["--par-lots", str(d.par_lots)]
-    if d.memoire:
+    if d.memoire and not d.grobol:
         commande += ["--memoire", "--exemples", str(d.exemples)]
     commande += ["--sortie", os.path.join(dossier, "fiche.html"), os.path.join(dossier, "fiche.xlsx")]
     travaux[tid] = {"proc": None, "file": asyncio.Queue(), "dossier": dossier}
@@ -197,6 +200,7 @@ PAGE = r"""<!DOCTYPE html>
           <option value="lots" selected>par lots</option>
           <option value="une">une phrase par requête</option>
           <option value="tout">tout en une requête</option>
+          <option value="grobol">Grobol (rapide, sans LLM)</option>
           <option value="sansllm">analyse seule (sans LLM)</option>
         </select></label>
       <label id="lab-lots">taille <input type="number" id="lots" value="5" min="1" max="50"></label>
@@ -269,7 +273,7 @@ $("traduire").onclick = async () => {
   const corps = {
     texte: $("texte").value,
     par_lots: mode === "lots" ? parseInt($("lots").value) || 5 : 0,
-    une_par_une: mode === "une", sans_llm: mode === "sansllm",
+    une_par_une: mode === "une", sans_llm: mode === "sansllm", grobol: mode === "grobol",
     memoire: $("memoire").checked, exemples: parseInt($("exemples").value) || 2,
   };
   const r = await fetch("/lancer", {method: "POST", headers: {"Content-Type": "application/json"},

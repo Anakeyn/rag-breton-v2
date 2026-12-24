@@ -81,11 +81,14 @@ def _valeur(config, cle):
     return noeud
 
 
-def reglage(cle):
-    """reglage("apertium.paire") -> "br-fr" (charge la configuration au besoin)."""
+def reglage(cle, defaut=None):
+    """reglage("apertium.paire") -> "br-fr" (charge la configuration au besoin).
+    defaut : valeur d'un réglage facultatif absent du fichier."""
     if _config is None:
         charger_config()
     valeur = _valeur(_config, cle)
+    if valeur is None and defaut is not None:
+        return defaut
     if valeur is None:
         sys.exit(f"Réglage absent de la configuration : {cle}")
     return valeur
