@@ -253,6 +253,23 @@ def developper_abreviation(mot):
 MODES = ("habituel", "mixte", "direct", "m2m100")
 
 
+def ajouter_aide(phrases, chemin):
+    """--aide : comme --avec-grobol, mais la traduction est déjà faite (par
+    n'importe quel outil) et lue dans un fichier, une ligne par phrase."""
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            lignes = [" ".join(l.split()) for l in f.read().rstrip("\n").split("\n")]
+    except OSError as e:
+        sys.exit(f"--aide : fichier illisible, {chemin} ({e.strerror}).")
+    if len(lignes) != len(phrases):
+        sys.exit(f"--aide : {len(lignes)} lignes dans {chemin} pour {len(phrases)} phrases "
+                 "à traduire. Il faut une traduction par phrase, après le découpage de "
+                 "--par-lots : traduis la colonne « Breton » d'une fiche .tsv du même texte.")
+    for p, texte in zip(phrases, lignes):
+        p["grobol"], p["nom_aide"] = texte, "Aide"
+    print(f"(aide lue dans {chemin} : {len(lignes)} phrases)", file=sys.stderr)
+
+
 def ajouter_grobol(phrases):
     """--avec-grobol : chaque phrase est d'abord traduite par le modèle m2m100
     (Grobol) ; le modèle de chat verra cette traduction parmi ses aides."""
@@ -368,8 +385,10 @@ def cmd_phrase(args, automorf):
         args.explique, args.sans_gloses = True, False
         if args.exemples is None:
             args.exemples = 2
-    if args.avec_grobol and args.direct:
-        print("(mode direct : --avec-grobol est sans effet)", file=sys.stderr)
+    if (args.avec_grobol or args.aide) and args.direct:
+        print("(mode direct : --avec-grobol et --aide sont sans effet)", file=sys.stderr)
+    elif args.aide:                     # remplace Grobol
+        ajouter_aide(phrases, args.aide)
     elif args.avec_grobol and not args.sans_llm:
         verifier_serveur(args)          # avant Grobol, long sur un grand texte
         t_grobol = time.monotonic()
@@ -387,7 +406,7 @@ def cmd_phrase(args, automorf):
         if not args.direct:
             print(f"  Mot à mot : {a['mot_a_mot']}")
         if p.get("grobol"):
-            print(f"  Grobol : {p['grobol']}")
+            print(f"  {p.get('nom_aide', 'Grobol')} : {p['grobol']}")
     if args.voir_contexte:
         print("\n=== Contexte envoyé au modèle ===")
         print(documents)
@@ -585,6 +604,9 @@ def main():
                    help="le modèle de chat reçoit en plus la traduction du modèle m2m100 "
                         "(Grobol), en mode mixte ou habituel : meilleure formulation, un peu "
                         "plus lent (défaut : [traduction] avec_grobol de la configuration)")
+    p.add_argument("--aide", default=None, metavar="FICHIER",
+                   help="comme --avec-grobol, avec une traduction déjà faite par un autre "
+                        "outil : un fichier texte, une ligne par phrase")
     p.add_argument("--sans-grobol", dest="avec_grobol", action="store_false",
                    default=argparse.SUPPRESS,
                    help="sans cette aide, même si la configuration la demande")
