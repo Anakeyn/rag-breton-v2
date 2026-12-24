@@ -37,6 +37,7 @@ Toutes les mesures de rag-breton-v2, avec leurs réglages. Les résultats de la 
 | Outil | chrF | Intervalle | BLEU | Intervalle |
 |---|---|---|---|---|
 | **rag-breton, Qwen3.6-35B-A3B avec Grobol** | **68,0** | 65,3 – 70,6 | **43,7** | 39,8 – 48,1 |
+| Office public (en ligne) | 67,9 | | | |
 | rag-breton, Qwen3.6-35B-A3B sans Grobol | 66,5 | 63,9 – 68,6 | 40,8 | 37,3 – 44,2 |
 | rag-breton, Gemma 4 26B A4B | 62,5 | | 35,0 | |
 | Grobol | 58,1 | 55,7 – 60,3 | 32,8 | 29,4 – 35,9 |
@@ -47,14 +48,27 @@ Toutes les mesures de rag-breton-v2, avec leurs réglages. Les résultats de la 
 
 ## ARBRES, phrases isolées
 
-200 phrases de plusieurs dialectes, traduites une par une (`--une-par-une`).
+200 phrases de plusieurs dialectes, tirées au sort (graine 42) et traduites une par une (`--une-par-une`).
 
-| Outil | chrF | BLEU | COMET |
-|---|---|---|---|
-| rag-breton, Qwen3.6-35B-A3B | 46,9 | 22,2 | 61,5 |
-| rag-breton, Gemma 4 26B A4B | 41,5 | 15,6 | 52,9 |
+| Outil | chrF | BLEU | COMET | Cosinus | Identiques à la référence |
+|---|---|---|---|---|---|
+| Kellag (entraîné sur ces phrases) | 90,5 | 85,0 | 90,2 | 96,5 | 76 % |
+| Office public (en ligne) | 56,9 | 34,4 | 69,4 | 86,2 | 8 % |
+| Grobol (entraîné en partie sur ces phrases) | 56,2 | 38,1 | 67,2 | 83,8 | 14 % |
+| rag-breton, Qwen3.6-35B-A3B | 46,9 | 22,2 | 61,5 | 80,2 | 4 % |
+| rag-breton, Gemma 4 26B A4B | 41,5 | 15,6 | 52,9 | 76,1 | 0 % |
+| Apertium seul | 34,3 | 9,2 | 43,7 | 72,1 | 0 % |
 
-Grobol et Kellag ont été entraînés sur des phrases d'ARBRES : leurs scores sur ce texte ne seraient pas comparables. Pour la même raison, `--avec-grobol` ne doit pas être évalué ici.
+**Attention :** Grobol et Kellag ont été entraînés sur des phrases d'ARBRES. Leurs scores ne sont pas comparables à ceux des autres outils. Pour la même raison, `--avec-grobol` ne doit pas être évalué ici.
+
+chrF par dialecte :
+
+| Outil | Cornouaillais | Léonard | Standard | Trégorrois | Vannetais |
+|---|---|---|---|---|---|
+| Office public | 52,8 | 60,7 | 56,5 | 53,7 | 61,2 |
+| rag-breton, Qwen3.6-35B-A3B | 42,0 | 51,7 | 53,2 | 43,2 | 42,2 |
+| rag-breton, Gemma 4 26B A4B | 37,9 | 43,8 | 47,7 | 40,7 | 39,9 |
+| Apertium seul | 31,4 | 37,6 | 39,1 | 31,3 | 33,5 |
 
 ## Modes de traduction
 
