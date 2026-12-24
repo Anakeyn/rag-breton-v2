@@ -127,6 +127,7 @@ python3 rag_breton.py phrase "$(cat lesson.txt)" --par-lots 5 --sortie lesson.ht
 | `--commune Douarnenez` | the town the text is about, to choose between places with the same name |
 | `--complements`, `--variantes` | other personal dictionaries than those of the repository |
 | `--grobol` | translates with Loïc Grobol's small model, without a chat model (see "m2m100 mode") |
+| `--brouillon` | also gives the chat model Loïc Grobol's translation: better translation, slightly slower |
 | `--serveur <URL>` | another OpenAI-compatible chat server (default: the one in `breton.toml`) |
 
 An existing HTML review sheet can be converted to Excel without translating again: `python3 rag_breton.py fiche lesson.html lesson.xlsx`.
@@ -335,6 +336,26 @@ The first run downloads the model (about 2 GB); after that, everything works off
 Two sentences only give an order of magnitude. On the tested configuration (Acer Aspire 7, running on the CPU), the 336 lines of extracts 8 to 14 took 10 min 45 s, or 1.9 s per line, including the Apertium analysis.
 
 On a small machine, it is therefore the recommended mode for plain translation: its quality is close to that of Qwen3.5-4B (see "Choice of model"). A chat model is still needed to take your personal dictionaries and the translation memory examples into account. When the machine allows it, mixed mode with Qwen3.6-35B-A3B remains preferable. Loïc Grobol's model was trained on ARBRES sentences, among others: do not evaluate it on that corpus.
+
+### Draft: Grobol helps Qwen
+
+With `--brouillon`, Loïc Grobol's model first translates the text, then Qwen receives its translation among the other aids. The prompt (`legende_brouillon`) tells it to use this draft for phrasing and unknown words, but to follow the word-for-word gloss and the notes in case of disagreement.
+
+```bash
+python3 rag_breton.py phrase "$(cat texte.txt)" --par-lots 5 --memoire --brouillon
+```
+
+Results with Qwen3.6-35B-A3B, `--par-lots 5 --memoire`, on extracts 8 to 14 of *Kontañ kaoz* (336 lines never used for tuning):
+
+| | chrF | BLEU |
+|---|---|---|
+| Without draft | 63.3 | 37.6 |
+| **With draft** | **64.9** | **40.2** |
+| Office public (online) | 66.7 | 44.0 |
+
+The gain is significant on both measures (sacrebleu paired test, p = 0.001). The Office public remains 1.8 chrF points ahead. The runs without and with the draft were made one after the other with the same code, which is why the score without the draft differs slightly from the one in "Choice of model" (63.5).
+
+This aid requires the `~/venv-grobol` environment described above, and adds about 2 seconds per sentence on the tested configuration, plus a slightly longer context for Qwen. It is therefore off by default. To enable it everywhere, including in the web interface, write `brouillon = true` in the `[traduction]` section of `breton.toml`; `--sans-brouillon` turns it off for one command.
 
 ## Code organisation
 

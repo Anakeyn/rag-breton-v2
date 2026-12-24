@@ -258,7 +258,8 @@ def ajouter_brouillons(phrases):
     (Grobol) ; le modèle de chat verra cette traduction parmi ses aides."""
     print(f"(brouillon : {modele_m2m100()}, {len(phrases)} phrase(s)…)",
           file=sys.stderr, flush=True)
-    for r, (p, texte) in enumerate(zip(phrases, traduire_m2m100([p["br"] for p in phrases])),
+    # le générateur en premier : zip va ainsi jusqu'à la fin normale de l'ouvrier
+    for r, (texte, p) in enumerate(zip(traduire_m2m100([p["br"] for p in phrases]), phrases),
                                    start=1):
         p["brouillon"] = texte
         if r % 8 == 0 or r == len(phrases):
@@ -580,8 +581,13 @@ def main():
     p.add_argument("--grobol", action="store_true",
                    help="raccourci de --mode m2m100 : rapide, sans llama-server")
     p.add_argument("--brouillon", action="store_true",
-                   help="à l'essai : le modèle de chat reçoit en plus la traduction du "
-                        "modèle m2m100 (Grobol), en mode mixte ou habituel")
+                   default=reglage("traduction.brouillon", False),
+                   help="le modèle de chat reçoit en plus la traduction du modèle m2m100 "
+                        "(Grobol), en mode mixte ou habituel : meilleure traduction, un peu "
+                        "plus lente (défaut : [traduction] brouillon de la configuration)")
+    p.add_argument("--sans-brouillon", dest="brouillon", action="store_false",
+                   default=argparse.SUPPRESS,
+                   help="sans cette aide, même si la configuration la demande")
     p.add_argument("--direct", action="store_true",
                    help="raccourci de --mode direct (mode obligé sans section [apertium] "
                         "dans la configuration)")

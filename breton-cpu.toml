@@ -119,6 +119,9 @@ phrases_precedentes = 2
 # extraits 8 à 14 de Kontañ kaoz, contre 55,7 en "habituel", mot à mot + notes
 # seulement, et 47,2 en "direct", phrase + exemples, sans Apertium)
 mode = "mixte"
+# brouillon : le modèle de chat reçoit aussi la traduction du modèle m2m100
+# (--brouillon) ; demande l'environnement de la section [m2m100]
+brouillon = false
 
 
 # Mode m2m100 (--grobol) : un petit modèle de traduction à la place du modèle de
