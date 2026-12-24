@@ -12,6 +12,7 @@ This folder holds the scripts used to compare rag-breton with other Breton → F
 |---|---|---|
 | `echantillon_kenstur.py` | draws a fixed sample of ARBRES sentences (Kenstur corpus or Autogramm files), after removing annotations, duplicates, lines with several sentences and sentences already in the RAG index | the rag-breton one |
 | `traduire_m2m100.py` | translates a file line by line with an m2m100 model from Hugging Face (Grobol or Kellag) | an environment with `transformers` and `torch` |
+| `traduire_madlad.py` | same with Google's MADLAD-400 (experimental, about 12 GB of memory for the 3B) | an environment with `transformers` and `torch` |
 | `scores_traductions.py` | computes chrF and BLEU (sacrebleu), their 95 % confidence interval, the share of translations identical to the reference and, optionally, chrF by dialect | the rag-breton one, with `pip install sacrebleu` |
 | `phrases_identiques.py` | lists, for each tool, the translations identical to the reference with their length, to spot a tool that may have seen the test sentences during training | the rag-breton one |
 | `scores_sens.py` | computes two meaning-based measures: COMET (model Unbabel/wmt22-comet-da) and the cosine similarity between bge-m3 vectors of the translation and of the reference, with their 95 % interval | a separate Python 3.12 environment (`uv venv --python 3.12 ~/venv-comet`) with `unbabel-comet requests "setuptools<81"`; LM Studio with bge-m3 for the cosine |
